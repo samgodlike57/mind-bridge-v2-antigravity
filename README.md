@@ -56,7 +56,7 @@ flowchart LR
 | `/pause`                    | **Small Pause Studio**        | Four nervous-system regulation tabs: **Breathing & Visual Anchor** (includes breath-free mode + muteable phase chime), **5-4-3-2-1 Grounding**, **Thought Untangler**, and **Small Wins Jar**.                                                   |
 | `/support`                  | **Get Support**               | Green/Yellow/Red non-diagnostic safety guidance, verified 24×7 India crisis contacts, editable **Personal Safety Plan**, and customizable outreach message scripts (for parents, counselors, friends, or helplines).                             |
 | `/account`                  | **Account, Memory & Privacy** | Calming palette switcher, **Low-Stimulation Mode**, memory fact editor, under-18 **Guardian Gate** status, optional account sign-in/sign-up, selective guest-data migration, **Panic Wipe**, and full account deletion.                          |
-| `/about`                    | **About & Creators**          | Dedicated interactive showcase crediting **Samraat Yadav** (Lead Developer & Coder), **Atharv Singh Sengar** (Ideator & Co-Founder), and **St. Mary's Orthodox School (Techno Blitz)** Principal & Faculty Mentors.                              |
+| `/about`                    | **About & Creators**          | Dedicated interactive showcase crediting **Samraat Yadav** (Lead Developer & Coder), **Atharv Singh Sengar** (Ideator & Co-Founder), and **St. Mary's Orthodox School** Principal & Faculty Mentors.                                             |
 
 ### Cross-App Comfort, Realism & Privacy Controls
 

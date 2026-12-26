@@ -30,7 +30,7 @@ export const Route = createFileRoute("/about")({
       {
         property: "og:description",
         content:
-          "Built by Samraat Yadav and Atharv Singh Sengar with mentor guidance at St. Mary’s Orthodox School (Techno Blitz).",
+          "Built by Samraat Yadav and Atharv Singh Sengar with mentor guidance at St. Mary’s Orthodox School.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -80,7 +80,7 @@ function AboutPage() {
       >
         <div className="about-hero-badges">
           <span className="eyebrow">
-            <span /> TECHNO BLITZ × ST. MARY’S ORTHODOX SCHOOL
+            <span /> ST. MARY’S ORTHODOX SCHOOL
           </span>
           <span className="about-cohort-pill">
             <School size={13} /> Class XI Student Innovation
@@ -199,7 +199,7 @@ function AboutPage() {
             <h2 id="mentors-heading">St. Mary’s Orthodox School · Leadership &amp; Mentors</h2>
           </div>
           <span className="about-subtle-tag">
-            <Award size={13} /> Powered by Techno Blitz
+            <Award size={13} /> Student Innovation &amp; Mentorship
           </span>
         </div>
 
