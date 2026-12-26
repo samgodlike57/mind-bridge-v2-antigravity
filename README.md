@@ -48,17 +48,20 @@ flowchart LR
 
 ## 3. Core Features & Application Routes
 
-| Route                       | View Name                     | Purpose & Key Capabilities                                                                                                                                                                                              |
-| :-------------------------- | :---------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                         | **Home Dashboard**            | Fast 1-click mood log, **Small Wins Jar** drawer/capture, conversation starter pills into Reflect Chat, and live pattern summary.                                                                                       |
-| `/chat` & `/chat/$threadId` | **Reflect Chat**              | Persistent URL-addressable reflection threads, SSE streaming replies in English or Hinglish, transparent editable memory drawer, and inline crisis card escalation.                                                     |
-| `/check-in`                 | **Daily Check-In**            | 1–5 mood rating, **Feelings Explorer** (`FeelingsPicker`) for granular emotion naming, sleep/duration/trigger logging, trend chart, entry editing/deletion, and **Doctor Summary PDF** export.                          |
-| `/pause`                    | **Small Pause Studio**        | Four nervous-system regulation tabs: **Breathing & Visual Anchor** (includes breath-free mode + muteable phase chime), **5-4-3-2-1 Grounding**, **Thought Untangler**, and **Small Wins Jar**.                          |
-| `/support`                  | **Get Support**               | Green/Yellow/Red non-diagnostic safety guidance, verified 24×7 India crisis contacts, editable **Personal Safety Plan**, and customizable outreach message scripts (for parents, counselors, friends, or helplines).    |
-| `/account`                  | **Account, Memory & Privacy** | Calming palette switcher, **Low-Stimulation Mode**, memory fact editor, under-18 **Guardian Gate** status, optional account sign-in/sign-up, selective guest-data migration, **Panic Wipe**, and full account deletion. |
+| Route                       | View Name                     | Purpose & Key Capabilities                                                                                                                                                                                                                       |
+| :-------------------------- | :---------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                         | **Home Dashboard**            | Interactive **3D Resonance Orb** (drag to orbit, click to pulse, optional 432 Hz tone), fast 1-click mood log, **Small Wins Jar**, starter pills into Reflect Chat, and live pattern summary.                                                    |
+| `/chat` & `/chat/$threadId` | **Reflect Chat**              | Persistent URL-addressable reflection threads, therapist-session structured guidance (CBT/DBT/ACT-inspired) in English or Hinglish via Gemini/Groq/OpenAI/Gateway or local companion, editable memory drawer, and inline crisis card escalation. |
+| `/check-in`                 | **Daily Check-In**            | 1–5 mood rating, **Feelings Explorer** (`FeelingsPicker`) for granular emotion naming, sleep/duration/trigger logging, trend chart, entry editing/deletion, and **Doctor Summary PDF** export.                                                   |
+| `/pause`                    | **Small Pause Studio**        | Four nervous-system regulation tabs: **Breathing & Visual Anchor** (includes breath-free mode + muteable phase chime), **5-4-3-2-1 Grounding**, **Thought Untangler**, and **Small Wins Jar**.                                                   |
+| `/support`                  | **Get Support**               | Green/Yellow/Red non-diagnostic safety guidance, verified 24×7 India crisis contacts, editable **Personal Safety Plan**, and customizable outreach message scripts (for parents, counselors, friends, or helplines).                             |
+| `/account`                  | **Account, Memory & Privacy** | Calming palette switcher, **Low-Stimulation Mode**, memory fact editor, under-18 **Guardian Gate** status, optional account sign-in/sign-up, selective guest-data migration, **Panic Wipe**, and full account deletion.                          |
+| `/about`                    | **About & Creators**          | Dedicated interactive showcase crediting **Samraat Yadav** (Lead Developer & Coder), **Atharv Singh Sengar** (Ideator & Co-Founder), and **St. Mary's Orthodox School (Techno Blitz)** Principal & Faculty Mentors.                              |
 
-### Cross-App Comfort & Privacy Controls
+### Cross-App Comfort, Realism & Privacy Controls
 
+- **Living Particle Atmosphere & 3D Glass Depth:** Cursor-reactive luminescence, interactive 3D-tilt cards, and an ambient calm canvas that automatically slows/freezes in **Low-Stimulation Mode**.
+- **Exhibition Booth Mode (`Shift + E` or Topbar `Exhibit` button):** Floating showcase dock with quick-jump links and optional auto-tour for exhibition demos.
 - **Quick Privacy Veil (`Esc` × 2 or Eye Icon):** Instantly overlays a neutral _Study Notes_ cover if someone walks past your screen.
 - **Sample Data Preview Mode:** Toggles a clean 14-day synthetic dataset so users or evaluators can explore charts and PDFs without mixing sample entries into real personal data.
 - **Panic Wipe:** One-click confirmation to erase all local browser MindBridge records immediately.
@@ -155,13 +158,13 @@ Open the local URL printed in your terminal (typically `http://localhost:3000` o
 
 ### Environment Variables
 
-| Variable                                                    | Scope           | Required       | Purpose                                                                               |
-| :---------------------------------------------------------- | :-------------- | :------------- | :------------------------------------------------------------------------------------ |
-| `SUPABASE_URL`, `VITE_SUPABASE_URL`                         | Client + SSR    | For Cloud Sync | Supabase API endpoint                                                                 |
-| `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PUBLISHABLE_KEY` | Client + SSR    | For Cloud Sync | Supabase public anon/publishable key                                                  |
-| `VITE_GA_MEASUREMENT_ID`                                    | Client (Build)  | Optional       | Google Analytics 4 ID (`G-XXXXXXXXXX`); sends anonymized route views only             |
-| `LOVABLE_API_KEY`                                           | **Server-only** | Optional       | Enables full LLM streaming in `/api/chat` (falls back gracefully when unset)          |
-| `SUPABASE_SERVICE_ROLE_KEY`                                 | **Server-only** | Optional       | Enables full `auth.users` deletion alongside profile cascade in `/api/account/delete` |
+| Variable                                                                 | Scope           | Required       | Purpose                                                                                                              |
+| :----------------------------------------------------------------------- | :-------------- | :------------- | :------------------------------------------------------------------------------------------------------------------- |
+| `SUPABASE_URL`, `VITE_SUPABASE_URL`                                      | Client + SSR    | For Cloud Sync | Supabase API endpoint                                                                                                |
+| `SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PUBLISHABLE_KEY`              | Client + SSR    | For Cloud Sync | Supabase public anon/publishable key                                                                                 |
+| `VITE_GA_MEASUREMENT_ID`                                                 | Client (Build)  | Optional       | Google Analytics 4 ID (`G-XXXXXXXXXX`); sends anonymized route views only                                            |
+| `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENAI_API_KEY` / `LOVABLE_API_KEY` | **Server-only** | Optional       | Enables live therapist-guided LLM streaming in `/api/chat` (uses built-in structured therapy companion when omitted) |
+| `SUPABASE_SERVICE_ROLE_KEY`                                              | **Server-only** | Optional       | Enables full `auth.users` deletion alongside profile cascade in `/api/account/delete`                                |
 
 > **Analytics Privacy Safeguard:** When `VITE_GA_MEASUREMENT_ID` is set, [`src/lib/analytics.ts`](src/lib/analytics.ts) strips query parameters, maps `/chat/<threadId>` to `/chat/thread`, disables Google Signals & ad personalization, and never logs mood values, messages, or personal info.
 

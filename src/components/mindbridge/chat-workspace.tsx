@@ -374,8 +374,8 @@ export function ChatWorkspace({ threadId, initialStarter }: ChatWorkspaceProps) 
                 <span>
                   <LockKeyhole size={12} />{" "}
                   {streamForThread?.source === "gateway"
-                    ? "Connected via server AI Gateway"
-                    : "Private reflection companion"}
+                    ? "Therapist-guided AI · Live Stream"
+                    : "Structured Therapy Companion"}
                 </span>
                 {activeThread && (
                   <span>

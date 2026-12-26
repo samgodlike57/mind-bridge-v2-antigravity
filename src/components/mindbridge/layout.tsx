@@ -12,7 +12,9 @@ import {
   MessageCircleHeart,
   Moon,
   Palette,
+  Presentation,
   ShieldCheck,
+  Sparkles,
   Sun,
   UserCheck,
   Wind,
@@ -20,10 +22,12 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CalmingPalette } from "@/lib/guest-data";
+import { AmbientCosmosCanvas } from "./ambient-cosmos";
+import { ExhibitionDock } from "./exhibition-dock";
 import { useMindBridge } from "./mindbridge-provider";
 import { QuickVeil } from "./quick-veil";
 
-type MindBridgePage = "home" | "chat" | "check-in" | "pause" | "support" | "account";
+type MindBridgePage = "home" | "chat" | "check-in" | "pause" | "support" | "account" | "about";
 
 const navigation = [
   { id: "home", to: "/", label: "Home", icon: Brain },
@@ -32,6 +36,7 @@ const navigation = [
   { id: "pause", to: "/pause", label: "Small pause", icon: Wind },
   { id: "support", to: "/support", label: "Get support", icon: LifeBuoy },
   { id: "account", to: "/account", label: "Account", icon: UserCheck },
+  { id: "about", to: "/about", label: "About & creators", icon: Sparkles },
 ] as const;
 
 const PALETTE_ORDER: readonly { id: CalmingPalette; label: string }[] = [
@@ -50,6 +55,8 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
     useMindBridge();
   const [isDark, setIsDark] = useState(false);
   const [veilOpen, setVeilOpen] = useState(false);
+  const [exhibitOpen, setExhibitOpen] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
   const lastEscRef = useRef<number>(0);
 
   useEffect(() => {
@@ -72,18 +79,73 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      const now = Date.now();
-      if (now - lastEscRef.current < 480) {
-        setVeilOpen((open) => !open);
-        lastEscRef.current = 0;
-      } else {
-        lastEscRef.current = now;
+      if (event.key === "Escape") {
+        const now = Date.now();
+        if (now - lastEscRef.current < 480) {
+          setVeilOpen((open) => !open);
+          lastEscRef.current = 0;
+        } else {
+          lastEscRef.current = now;
+        }
+        return;
+      }
+
+      if (event.shiftKey && event.key.toLowerCase() === "e") {
+        const target = event.target as HTMLElement | null;
+        const tag = target?.tagName?.toLowerCase();
+        if (tag === "input" || tag === "textarea" || target?.isContentEditable) return;
+        event.preventDefault();
+        setExhibitOpen((open) => !open);
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  useEffect(() => {
+    const updateScroll = () => {
+      const doc = document.documentElement;
+      const total = doc.scrollHeight - window.innerHeight;
+      if (total <= 0) {
+        setScrollProgress(0);
+      } else {
+        setScrollProgress(Math.min(100, Math.max(0, (window.scrollY / total) * 100)));
+      }
+    };
+    updateScroll();
+    window.addEventListener("scroll", updateScroll, { passive: true });
+    window.addEventListener("resize", updateScroll);
+    return () => {
+      window.removeEventListener("scroll", updateScroll);
+      window.removeEventListener("resize", updateScroll);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (calmMotion) return;
+    let frame = 0;
+    const onMove = (event: PointerEvent) => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const el = (event.target as HTMLElement | null)?.closest?.(
+          ".glass-panel, .home-option-card",
+        ) as HTMLElement | null;
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const xPct = ((event.clientX - rect.left) / rect.width) * 100;
+        const yPct = ((event.clientY - rect.top) / rect.height) * 100;
+        el.style.setProperty("--mx", `${xPct.toFixed(1)}%`);
+        el.style.setProperty("--my", `${yPct.toFixed(1)}%`);
+      });
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", onMove);
+    };
+  }, [calmMotion]);
 
   function toggleTheme() {
     setIsDark((current) => {
@@ -120,6 +182,12 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
       className={`mindbridge-shell${isDark ? " dark" : ""}${calmMotion ? " calm-motion" : ""}`}
       data-palette={palette}
     >
+      <div
+        className="scroll-progress-bar"
+        style={{ width: `${scrollProgress}%` }}
+        aria-hidden="true"
+      />
+      <AmbientCosmosCanvas palette={palette} isDark={isDark} calmMotion={calmMotion} />
       <div className="ambient-orb ambient-orb-one" aria-hidden="true" />
       <div className="ambient-orb ambient-orb-two" aria-hidden="true" />
 
@@ -195,6 +263,17 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
               </button>
               <button
                 type="button"
+                className={`exhibit-toggle-btn glass-button${exhibitOpen ? " active" : ""}`}
+                onClick={() => setExhibitOpen((v) => !v)}
+                aria-pressed={exhibitOpen}
+                aria-label="Toggle Exhibition booth mode (Shift + E)"
+                title="Exhibition Mode (Shift + E)"
+              >
+                <Presentation size={15} />
+                <span>Exhibit</span>
+              </button>
+              <button
+                type="button"
                 className="glass-button"
                 onClick={() => setVeilOpen(true)}
                 aria-label="Quick hide screen under study cover (or press Escape twice)"
@@ -251,7 +330,8 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
 
           <footer className="page-footer">
             <span>
-              MindBridge <span className="footer-separator">·</span> Private-first reflection space
+              MindBridge <span className="footer-separator">·</span>{" "}
+              <Link to="/about">Built by Samraat Yadav &amp; Atharv Singh Sengar</Link>
             </span>
             <Link to="/support">
               Support is always okay to ask for <ArrowRight size={13} />
@@ -261,6 +341,11 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
       </div>
 
       <QuickVeil open={veilOpen} onClose={() => setVeilOpen(false)} />
+      <ExhibitionDock
+        open={exhibitOpen}
+        activeRoute={active}
+        onClose={() => setExhibitOpen(false)}
+      />
     </div>
   );
 }

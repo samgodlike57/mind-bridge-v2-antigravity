@@ -18,6 +18,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { GuardianGate } from "@/components/mindbridge/guardian-gate";
 import { MindBridgeLayout } from "@/components/mindbridge/layout";
 import { useMindBridge } from "@/components/mindbridge/mindbridge-provider";
+import { ResonanceOrb } from "@/components/mindbridge/resonance-orb";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { summarizeCheckInPatterns } from "@/lib/triage";
@@ -62,6 +63,8 @@ function HomePage() {
   const {
     isReady,
     demoMode,
+    palette,
+    calmMotion,
     checkIns,
     threads,
     smallWins,
@@ -139,59 +142,67 @@ function HomePage() {
         className="welcome-section home-hero-card glass-panel"
         aria-labelledby="welcome-title"
       >
-        <div className="home-hero-top-row">
-          <div className="eyebrow">
-            <span /> A CALM SPACE FOR YOU
-          </div>
-          <button type="button" className="home-demo-link" onClick={() => toggleDemoMode()}>
-            <FlaskConical size={13} />{" "}
-            {demoMode ? "Exit sample preview" : "Preview with sample data"}
-          </button>
-        </div>
-
-        <h1 id="welcome-title">You don’t have to carry it all at once.</h1>
-        <p>
-          Talk through what’s on your mind, check in with a 10-second mood pulse, take a guided
-          pause, or prepare a doctor-ready summary—private by default.
-        </p>
-
-        <form
-          className="home-chat-launcher glass-inset"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void handleStartChat();
-          }}
-        >
-          <div className="home-chat-input-row">
-            <MessageCircleHeart size={18} className="home-chat-icon" />
-            <Input
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder="What’s weighing on you right now? (English or Hinglish)…"
-              aria-label="Start a reflection conversation"
-              maxLength={400}
-            />
-            <Button type="submit" disabled={!isReady || chatInput.trim().length === 0}>
-              <Send size={15} /> Talk it out
-            </Button>
-          </div>
-          <div className="home-starter-pills">
-            {HOME_PROMPTS.map((prompt) => (
-              <button
-                key={prompt}
-                type="button"
-                className="home-starter-pill"
-                onClick={() => void handleStartChat(prompt)}
-              >
-                <Sparkles size={12} /> {prompt}
+        <div className="home-hero-grid">
+          <div className="home-hero-copy-col">
+            <div className="home-hero-top-row">
+              <div className="eyebrow">
+                <span /> A CALM SPACE FOR YOU
+              </div>
+              <button type="button" className="home-demo-link" onClick={() => toggleDemoMode()}>
+                <FlaskConical size={13} />{" "}
+                {demoMode ? "Exit sample preview" : "Preview with sample data"}
               </button>
-            ))}
-          </div>
-        </form>
+            </div>
 
-        <div className="welcome-detail">
-          <LockKeyhole size={15} /> Browser-only by default · Press <code>Esc</code> twice anytime
-          for a study focus veil
+            <h1 id="welcome-title">You don’t have to carry it all at once.</h1>
+            <p>
+              Talk through what’s on your mind, check in with a 10-second mood pulse, take a guided
+              pause, or prepare a doctor-ready summary—private by default.
+            </p>
+
+            <form
+              className="home-chat-launcher glass-inset"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleStartChat();
+              }}
+            >
+              <div className="home-chat-input-row">
+                <MessageCircleHeart size={18} className="home-chat-icon" />
+                <Input
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder="What’s weighing on you right now? (English or Hinglish)…"
+                  aria-label="Start a reflection conversation"
+                  maxLength={400}
+                />
+                <Button type="submit" disabled={!isReady || chatInput.trim().length === 0}>
+                  <Send size={15} /> Talk it out
+                </Button>
+              </div>
+              <div className="home-starter-pills">
+                {HOME_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    className="home-starter-pill"
+                    onClick={() => void handleStartChat(prompt)}
+                  >
+                    <Sparkles size={12} /> {prompt}
+                  </button>
+                ))}
+              </div>
+            </form>
+
+            <div className="welcome-detail">
+              <LockKeyhole size={15} /> Browser-only by default · Press <code>Esc</code> twice
+              anytime for a study veil · <code>Shift+E</code> for booth mode
+            </div>
+          </div>
+
+          <div className="home-hero-orb-col">
+            <ResonanceOrb palette={palette} calmMotion={calmMotion} />
+          </div>
         </div>
       </section>
 

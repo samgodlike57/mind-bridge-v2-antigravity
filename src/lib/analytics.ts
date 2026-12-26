@@ -51,6 +51,9 @@ export function sanitizeAnalyticsPath(rawPathname: string): SanitizedAnalyticsRo
   if (normalized === "/account") {
     return { path: "/account", title: "MindBridge — Account & privacy" };
   }
+  if (normalized === "/about") {
+    return { path: "/about", title: "MindBridge — About & Creators" };
+  }
 
   return { path: "/other", title: "MindBridge — Page" };
 }

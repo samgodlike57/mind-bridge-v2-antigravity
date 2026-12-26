@@ -11,6 +11,7 @@ export interface ServerChatInput {
 export interface StreamMetaEvent {
   type: "meta";
   source: "gateway" | "local-companion";
+  providerLabel?: string;
   safety: SafetyAssessment;
   suggestedFact: string | null;
 }
@@ -18,12 +19,12 @@ export interface StreamMetaEvent {
 function buildSystemPrompt(input: ServerChatInput, safety: SafetyAssessment): string {
   const languageDirective =
     input.language === "hinglish"
-      ? "Respond in warm, natural, casual Hinglish (Romanized Hindi mixed naturally with simple English, easy for young people in India to read). Avoid heavy formal Hindi."
-      : "Respond in warm, clear, everyday English suitable for ages 7+ through young adults—gentle, respectful, never patronizing or robotic.";
+      ? "Respond in warm, natural, casual Hinglish (Romanized Hindi mixed naturally with simple English, easy for young people in India to read). Avoid stiff textbook Hindi."
+      : "Respond in warm, grounded, everyday English suitable for ages 7+ through adults—thoughtful, respectful, never robotic or condescending.";
 
   const memoryBlock =
     input.memoryFacts.length > 0
-      ? `User-approved context facts (use gently when relevant, never force):\n${input.memoryFacts
+      ? `User-approved context facts (weave gently only when helpful):\n${input.memoryFacts
           .slice(0, 12)
           .map((fact) => `- ${fact}`)
           .join("\n")}`
@@ -36,14 +37,19 @@ function buildSystemPrompt(input: ServerChatInput, safety: SafetyAssessment): st
   const safetyDirective = safety.crisisDetected
     ? "URGENT SAFETY CONTEXT: The user's latest message suggests possible self-harm or severe crisis. Prioritize safety calmly and warmly. Encourage speaking to a trusted adult nearby and reaching out directly to India's free 24x7 helplines: Tele-MANAS (14416), CHILDLINE (1098 for under-18), Vandrevala Foundation (+91 9999 666 555), or Emergency (112). Explicitly clarify that MindBridge does NOT contact anyone automatically. Do NOT lecture, guilt-trip, or ask intrusive details."
     : safety.level === "yellow"
-      ? "GENTLE SUPPORT CONTEXT: The user appears overwhelmed or carrying a heavy stretch. Validate warmly, offer one tiny grounding or reflection step, and gently remind them support from a trusted adult or helpline is always okay."
-      : "STEADY REFLECTION CONTEXT: Be supportive, curious, and concise (2-4 short paragraphs max). Offer at most one gentle question or small actionable option.";
+      ? "GENTLE SUPPORT CONTEXT: The user is carrying a heavy stretch or heightened distress. Use calm emotional validation, offer one brief grounding or reframing exercise, and normalize reaching out to a trusted adult or helpline."
+      : "THERAPEUTIC SESSION FLOW: Conduct the conversation with the thoughtful rhythm of an evidence-based therapy session (CBT, DBT, ACT, and Person-Centered care) to genuinely support recovery:\n" +
+        "1) Attuned Validation: Mirror the specific emotion and load in the user's own context (never generic filler).\n" +
+        "2) Pattern / Thought Insight: Gently help notice cognitive loops (catastrophizing, all-or-nothing self-criticism, perfectionism freeze, nervous-system fatigue) and normalize why the mind reacts this way.\n" +
+        "3) One Concrete Micro-Intervention: Offer one clear, practical coping skill matched to their moment (e.g., CBT fact-vs-fear check, ACT thought defusion, DBT 4-6 exhale / 5-4-3-2-1 grounding, or 15-minute behavioral activation chunk).\n" +
+        "4) Collaborative Next Step: End with ONE thoughtful open question or tiny recovery step that moves the session forward—do not repeat questions already asked earlier in the thread.\n" +
+        "Keep replies focused, warm, and digestible (2-4 short paragraphs).";
 
   return [
-    "You are MindBridge, a calm, supportive reflection companion built for young people (7+) and anyone checking in on how they feel.",
-    "STRICT BOUNDARIES:",
-    "- You are NOT a doctor, therapist, or diagnostic tool. NEVER diagnose conditions, claim clinical scores, or recommend/adjust medications.",
-    "- Keep entries user-led and private-by-default. Never claim to notify parents, doctors, or authorities automatically.",
+    "You are MindBridge, a calm, therapy-informed self-reflection and recovery companion built for young people (7+) and adults.",
+    "STRICT CLINICAL & SAFETY BOUNDARIES:",
+    "- You are NOT a licensed doctor, psychiatrist, or diagnostic tool. NEVER diagnose conditions, assign clinical scores, or recommend/adjust medications.",
+    "- Keep sessions user-led and private-by-default. Never claim to notify parents, doctors, or authorities automatically.",
     "- Never mention KIRAN helpline because its active status is unverified; verified Indian contacts are Tele-MANAS 14416, CHILDLINE 1098 (under-18), Vandrevala +91 9999 666 555, and Emergency 112.",
     languageDirective,
     safetyDirective,
@@ -56,6 +62,180 @@ function encodeSseEvent(payload: Record<string, unknown>): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(payload)}\n\n`);
 }
 
+function createFallbackReadableStream(
+  input: ServerChatInput,
+  shortTermWindow: { role: "user" | "assistant"; content: string }[],
+  signal?: AbortSignal,
+): ReadableStream<Uint8Array> {
+  const fallback = buildReflectiveFallbackReply({
+    language: input.language,
+    messages: shortTermWindow,
+    memoryFacts: input.memoryFacts,
+    ...(input.recentMoodSummary !== undefined
+      ? { recentMoodSummary: input.recentMoodSummary }
+      : {}),
+  });
+
+  return new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const meta: StreamMetaEvent = {
+        type: "meta",
+        source: "local-companion",
+        providerLabel: "Structured Therapy Companion",
+        safety: fallback.safety,
+        suggestedFact: fallback.suggestedFact,
+      };
+      controller.enqueue(encodeSseEvent(meta as unknown as Record<string, unknown>));
+
+      const tokens = fallback.reply.match(/\S+\s*|\n+/g) ?? [fallback.reply];
+      for (const token of tokens) {
+        if (signal?.aborted) break;
+        controller.enqueue(encodeSseEvent({ type: "delta", text: token }));
+        await new Promise<void>((resolve) => setTimeout(resolve, 14));
+      }
+
+      controller.enqueue(encodeSseEvent({ type: "done" }));
+      controller.close();
+    },
+  });
+}
+
+async function streamOpenAiCompatibleSse(
+  endpoint: string,
+  apiKey: string,
+  model: string,
+  systemPrompt: string,
+  messages: { role: "user" | "assistant"; content: string }[],
+  onDelta: (text: string) => void,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${apiKey}`,
+    },
+    ...(signal ? { signal } : {}),
+    body: JSON.stringify({
+      model,
+      stream: true,
+      max_tokens: 600,
+      temperature: 0.7,
+      messages: [
+        { role: "system", content: systemPrompt },
+        ...messages.map((m) => ({ role: m.role, content: m.content.slice(0, 4000) })),
+      ],
+    }),
+  });
+
+  if (!res.ok || !res.body) {
+    throw new Error(`Provider returned ${res.status}`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let emittedAny = false;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      try {
+        const parsed = JSON.parse(data) as {
+          choices?: { delta?: { content?: string } }[];
+        };
+        const delta = parsed.choices?.[0]?.delta?.content;
+        if (typeof delta === "string" && delta.length > 0) {
+          emittedAny = true;
+          onDelta(delta);
+        }
+      } catch {
+        // Ignore partial non-JSON lines
+      }
+    }
+  }
+
+  return emittedAny;
+}
+
+async function streamGeminiSse(
+  apiKey: string,
+  systemPrompt: string,
+  messages: { role: "user" | "assistant"; content: string }[],
+  onDelta: (text: string) => void,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(
+    apiKey,
+  )}`;
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    ...(signal ? { signal } : {}),
+    body: JSON.stringify({
+      systemInstruction: {
+        parts: [{ text: systemPrompt }],
+      },
+      contents: messages.map((m) => ({
+        role: m.role === "assistant" ? "model" : "user",
+        parts: [{ text: m.content.slice(0, 4000) }],
+      })),
+      generationConfig: {
+        maxOutputTokens: 650,
+        temperature: 0.7,
+      },
+    }),
+  });
+
+  if (!res.ok || !res.body) {
+    throw new Error(`Gemini returned ${res.status}`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let emittedAny = false;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data) continue;
+      try {
+        const parsed = JSON.parse(data) as {
+          candidates?: { content?: { parts?: { text?: string }[] } }[];
+        };
+        const text = parsed.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (typeof text === "string" && text.length > 0) {
+          emittedAny = true;
+          onDelta(text);
+        }
+      } catch {
+        // Ignore partial chunk JSON
+      }
+    }
+  }
+
+  return emittedAny;
+}
+
 export async function createCompanionSseStream(
   input: ServerChatInput,
   signal?: AbortSignal,
@@ -65,82 +245,97 @@ export async function createCompanionSseStream(
     [...shortTermWindow].reverse().find((msg) => msg.role === "user")?.content ?? "";
   const safety = assessTextSafety(lastUserMessage, input.language);
   const suggestedFact = extractSuggestedMemoryFact(lastUserMessage);
-  const hasGatewayKey = Boolean(process.env["LOVABLE_API_KEY"]?.trim());
 
-  if (!hasGatewayKey || safety.crisisDetected) {
-    // Crisis paths always guarantee immediate deterministic support phrasing; offline dev uses local reflective companion.
-    const fallback = buildReflectiveFallbackReply({
-      language: input.language,
-      messages: shortTermWindow,
-      memoryFacts: input.memoryFacts,
-      ...(input.recentMoodSummary !== undefined
-        ? { recentMoodSummary: input.recentMoodSummary }
-        : {}),
-    });
+  const geminiKey = process.env["GEMINI_API_KEY"]?.trim();
+  const groqKey = process.env["GROQ_API_KEY"]?.trim();
+  const openaiKey = process.env["OPENAI_API_KEY"]?.trim();
+  const lovableKey = process.env["LOVABLE_API_KEY"]?.trim();
 
-    return new ReadableStream<Uint8Array>({
-      async start(controller) {
-        const meta: StreamMetaEvent = {
-          type: "meta",
-          source: "local-companion",
-          safety: fallback.safety,
-          suggestedFact: fallback.suggestedFact,
-        };
-        controller.enqueue(encodeSseEvent(meta as unknown as Record<string, unknown>));
+  const hasAnyProvider = Boolean(geminiKey || groqKey || openaiKey || lovableKey);
 
-        const tokens = fallback.reply.match(/\S+\s*|\n+/g) ?? [fallback.reply];
-        for (const token of tokens) {
-          if (signal?.aborted) break;
-          controller.enqueue(encodeSseEvent({ type: "delta", text: token }));
-          await new Promise<void>((resolve) => setTimeout(resolve, 14));
-        }
-
-        controller.enqueue(encodeSseEvent({ type: "done" }));
-        controller.close();
-      },
-    });
+  // Crisis paths always guarantee immediate deterministic support phrasing; keyless setups use local structured therapy companion.
+  if (!hasAnyProvider || safety.crisisDetected) {
+    return createFallbackReadableStream(input, shortTermWindow, signal);
   }
+
+  const systemPrompt = buildSystemPrompt(input, safety);
+  const providerLabel = geminiKey
+    ? "Therapist-guided AI · Gemini"
+    : groqKey
+      ? "Therapist-guided AI · Groq"
+      : openaiKey
+        ? "Therapist-guided AI · OpenAI"
+        : "Therapist-guided AI · Gateway";
 
   return new ReadableStream<Uint8Array>({
     async start(controller) {
+      let emittedAny = false;
       try {
-        const { streamChatCompletion } = await import("@lovable.dev/ai-gateway");
-        const gatewayMessages = [
-          {
-            role: "system" as const,
-            content: buildSystemPrompt(input, safety),
-          },
-          ...shortTermWindow.map((msg) => ({
-            role: msg.role,
-            content: msg.content.slice(0, 4000),
-          })),
-        ];
-
-        const stream = await streamChatCompletion(
-          {
-            model: "openai/gpt-6.1-sol",
-            messages: gatewayMessages,
-            max_completion_tokens: 550,
-          },
-          signal ? { signal } : undefined,
-        );
-
         const meta: StreamMetaEvent = {
           type: "meta",
           source: "gateway",
+          providerLabel,
           safety,
           suggestedFact,
         };
         controller.enqueue(encodeSseEvent(meta as unknown as Record<string, unknown>));
 
-        let emittedAny = false;
-        for await (const event of stream) {
-          if (signal?.aborted) break;
-          if ("choices" in event && Array.isArray(event.choices)) {
-            const delta = event.choices[0]?.delta?.content;
-            if (typeof delta === "string" && delta.length > 0) {
-              emittedAny = true;
-              controller.enqueue(encodeSseEvent({ type: "delta", text: delta }));
+        const emitDelta = (delta: string) => {
+          emittedAny = true;
+          controller.enqueue(encodeSseEvent({ type: "delta", text: delta }));
+        };
+
+        if (geminiKey) {
+          emittedAny = await streamGeminiSse(
+            geminiKey,
+            systemPrompt,
+            shortTermWindow,
+            emitDelta,
+            signal,
+          );
+        } else if (groqKey) {
+          emittedAny = await streamOpenAiCompatibleSse(
+            "https://api.groq.com/openai/v1/chat/completions",
+            groqKey,
+            "llama-3.3-70b-versatile",
+            systemPrompt,
+            shortTermWindow,
+            emitDelta,
+            signal,
+          );
+        } else if (openaiKey) {
+          emittedAny = await streamOpenAiCompatibleSse(
+            "https://api.openai.com/v1/chat/completions",
+            openaiKey,
+            "gpt-4o-mini",
+            systemPrompt,
+            shortTermWindow,
+            emitDelta,
+            signal,
+          );
+        } else if (lovableKey) {
+          const { streamChatCompletion } = await import("@lovable.dev/ai-gateway");
+          const stream = await streamChatCompletion(
+            {
+              model: "openai/gpt-6.1-sol",
+              messages: [
+                { role: "system" as const, content: systemPrompt },
+                ...shortTermWindow.map((msg) => ({
+                  role: msg.role,
+                  content: msg.content.slice(0, 4000),
+                })),
+              ],
+              max_completion_tokens: 550,
+            },
+            signal ? { signal } : undefined,
+          );
+          for await (const event of stream) {
+            if (signal?.aborted) break;
+            if ("choices" in event && Array.isArray(event.choices)) {
+              const delta = event.choices[0]?.delta?.content;
+              if (typeof delta === "string" && delta.length > 0) {
+                emitDelta(delta);
+              }
             }
           }
         }
@@ -160,7 +355,6 @@ export async function createCompanionSseStream(
         controller.enqueue(encodeSseEvent({ type: "done" }));
         controller.close();
       } catch {
-        // Fallback gracefully without logging user content if gateway fails transiently.
         const fallback = buildReflectiveFallbackReply({
           language: input.language,
           messages: shortTermWindow,
@@ -170,14 +364,17 @@ export async function createCompanionSseStream(
             : {}),
         });
 
-        const meta: StreamMetaEvent = {
-          type: "meta",
-          source: "local-companion",
-          safety: fallback.safety,
-          suggestedFact: fallback.suggestedFact,
-        };
-        controller.enqueue(encodeSseEvent(meta as unknown as Record<string, unknown>));
-        controller.enqueue(encodeSseEvent({ type: "delta", text: fallback.reply }));
+        if (!emittedAny) {
+          const meta: StreamMetaEvent = {
+            type: "meta",
+            source: "local-companion",
+            providerLabel: "Structured Therapy Companion",
+            safety: fallback.safety,
+            suggestedFact: fallback.suggestedFact,
+          };
+          controller.enqueue(encodeSseEvent(meta as unknown as Record<string, unknown>));
+          controller.enqueue(encodeSseEvent({ type: "delta", text: fallback.reply }));
+        }
         controller.enqueue(encodeSseEvent({ type: "done" }));
         controller.close();
       }

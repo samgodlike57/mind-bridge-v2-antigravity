@@ -39,6 +39,10 @@ describe("Privacy-preserving Google Analytics 4 helper", () => {
       path: "/pause",
       title: "MindBridge — Small pause",
     });
+    expect(sanitizeAnalyticsPath("/about")).toEqual({
+      path: "/about",
+      title: "MindBridge — About & Creators",
+    });
     expect(sanitizeAnalyticsPath("/unknown/custom/path")).toEqual({
       path: "/other",
       title: "MindBridge — Page",
