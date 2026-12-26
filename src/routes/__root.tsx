@@ -11,6 +11,8 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { GoogleAnalytics } from "../components/mindbridge/google-analytics";
+import { MindBridgeProvider } from "../components/mindbridge/mindbridge-provider";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -84,13 +86,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "MindBridge — a gentle space to check in" },
       {
         name: "description",
-        content: "A calm, private-first space to pause, notice how you feel, and reflect at your own pace.",
+        content:
+          "A calm, private-first space to pause, notice how you feel, and reflect at your own pace.",
       },
       { name: "author", content: "Lovable" },
       { property: "og:title", content: "MindBridge — a gentle space to check in" },
       {
         property: "og:description",
-        content: "A calm, private-first space to pause, notice how you feel, and reflect at your own pace.",
+        content:
+          "A calm, private-first space to pause, notice how you feel, and reflect at your own pace.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -129,8 +133,11 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <MindBridgeProvider>
+        <GoogleAnalytics />
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+      </MindBridgeProvider>
     </QueryClientProvider>
   );
 }

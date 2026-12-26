@@ -1,6 +1,40 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Brain, Heart, LifeBuoy, LockKeyhole, Wind } from "lucide-react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  ArrowRight,
+  Brain,
+  Check,
+  FlaskConical,
+  Heart,
+  LifeBuoy,
+  LockKeyhole,
+  MessageCircleHeart,
+  Plus,
+  Send,
+  Sparkles,
+  Sun,
+  Wind,
+} from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
+import { GuardianGate } from "@/components/mindbridge/guardian-gate";
 import { MindBridgeLayout } from "@/components/mindbridge/layout";
+import { useMindBridge } from "@/components/mindbridge/mindbridge-provider";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { summarizeCheckInPatterns } from "@/lib/triage";
+
+const MOODS = [
+  { value: 1, label: "Very low", face: "😔" },
+  { value: 2, label: "Low", face: "😟" },
+  { value: 3, label: "Okay", face: "😐" },
+  { value: 4, label: "Good", face: "🙂" },
+  { value: 5, label: "Very good", face: "😊" },
+] as const;
+
+const HOME_PROMPTS = [
+  "Exams and deadlines feel overwhelming today",
+  "Neend nahi aa rahi, mind keeps racing",
+  "I want a quiet place to organize my thoughts",
+];
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -8,7 +42,8 @@ export const Route = createFileRoute("/")({
       { title: "MindBridge — a gentle space to check in" },
       {
         name: "description",
-        content: "A calm, private-first space to pause, notice how you feel, and reflect at your own pace.",
+        content:
+          "A calm, private-first space to talk things out, log daily mood & sleep, take a grounding pause, and find trusted support.",
       },
       { property: "og:title", content: "MindBridge — a gentle space to check in" },
       {
@@ -23,49 +58,324 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
+  const navigate = useNavigate();
+  const {
+    isReady,
+    demoMode,
+    checkIns,
+    threads,
+    smallWins,
+    consentSatisfied,
+    saveCheckIn,
+    sendMessageToThread,
+    addSmallWin,
+    toggleDemoMode,
+  } = useMindBridge();
+
+  const [chatInput, setChatInput] = useState("");
+  const [quickMood, setQuickMood] = useState<1 | 2 | 3 | 4 | 5 | null>(null);
+  const [quickNote, setQuickNote] = useState("");
+  const [quickSavedText, setQuickSavedText] = useState("");
+  const [winInput, setWinInput] = useState("");
+  const [drawnWin, setDrawnWin] = useState<string | null>(null);
+  const [showConsentInline, setShowConsentInline] = useState(false);
+
+  const summary = useMemo(() => summarizeCheckInPatterns(checkIns), [checkIns]);
+  const latestEntry = checkIns[0] ?? null;
+
+  async function handleStartChat(promptText?: string) {
+    const text = (promptText ?? chatInput).trim();
+    if (!text) return;
+    if (!consentSatisfied && !demoMode) {
+      setShowConsentInline(true);
+      return;
+    }
+    setChatInput("");
+    const thread = await sendMessageToThread(null, text);
+    if (thread) {
+      await navigate({
+        to: "/chat/$threadId",
+        params: { threadId: thread.id },
+      });
+    }
+  }
+
+  async function handleQuickCheckIn(event: FormEvent) {
+    event.preventDefault();
+    if (quickMood === null || !isReady) return;
+    if (!consentSatisfied && !demoMode) {
+      setShowConsentInline(true);
+      return;
+    }
+    await saveCheckIn({
+      mood: quickMood,
+      sleepHours: null,
+      note: quickNote,
+      triggerTags: [],
+      durationNote: null,
+    });
+    setQuickSavedText(`Saved ${quickMood}/5 mood check-in to your timeline.`);
+    setQuickMood(null);
+    setQuickNote("");
+  }
+
+  function handleSaveWin(event: FormEvent) {
+    event.preventDefault();
+    if (!winInput.trim()) return;
+    addSmallWin(winInput);
+    setDrawnWin(winInput.trim());
+    setWinInput("");
+  }
+
+  function handleDrawRandomWin() {
+    if (smallWins.length === 0) return;
+    const pick = smallWins[Math.floor(Math.random() * smallWins.length)];
+    if (pick) setDrawnWin(pick.text);
+  }
+
   return (
     <MindBridgeLayout active="home">
-      <section className="welcome-section" aria-labelledby="welcome-title">
-        <div className="eyebrow"><span /> A LITTLE SPACE FOR YOU</div>
+      <section
+        className="welcome-section home-hero-card glass-panel"
+        aria-labelledby="welcome-title"
+      >
+        <div className="home-hero-top-row">
+          <div className="eyebrow">
+            <span /> A CALM SPACE FOR YOU
+          </div>
+          <button type="button" className="home-demo-link" onClick={() => toggleDemoMode()}>
+            <FlaskConical size={13} />{" "}
+            {demoMode ? "Exit sample preview" : "Preview with sample data"}
+          </button>
+        </div>
+
         <h1 id="welcome-title">You don’t have to carry it all at once.</h1>
         <p>
-          Take a breath, notice what’s going on, and meet yourself where you are.
-          No pressure to have the perfect words.
+          Talk through what’s on your mind, check in with a 10-second mood pulse, take a guided
+          pause, or prepare a doctor-ready summary—private by default.
         </p>
-        <Link className="primary-action" to="/check-in">
-          Start a gentle check-in <ArrowRight size={17} />
-        </Link>
-        <div className="welcome-detail"><LockKeyhole size={15} /> A private-first space, just for reflection</div>
+
+        <form
+          className="home-chat-launcher glass-inset"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleStartChat();
+          }}
+        >
+          <div className="home-chat-input-row">
+            <MessageCircleHeart size={18} className="home-chat-icon" />
+            <Input
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              placeholder="What’s weighing on you right now? (English or Hinglish)…"
+              aria-label="Start a reflection conversation"
+              maxLength={400}
+            />
+            <Button type="submit" disabled={!isReady || chatInput.trim().length === 0}>
+              <Send size={15} /> Talk it out
+            </Button>
+          </div>
+          <div className="home-starter-pills">
+            {HOME_PROMPTS.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                className="home-starter-pill"
+                onClick={() => void handleStartChat(prompt)}
+              >
+                <Sparkles size={12} /> {prompt}
+              </button>
+            ))}
+          </div>
+        </form>
+
+        <div className="welcome-detail">
+          <LockKeyhole size={15} /> Browser-only by default · Press <code>Esc</code> twice anytime
+          for a study focus veil
+        </div>
       </section>
+
+      {showConsentInline && !consentSatisfied && !demoMode && (
+        <GuardianGate featureName="saving check-ins or starting a private chat" />
+      )}
+
+      <div className="home-duo-grid">
+        <section className="home-pulse-strip glass-panel" aria-label="Quick mood pulse">
+          <div className="home-pulse-header">
+            <div>
+              <div className="card-kicker">10-SECOND PULSE</div>
+              <strong>How does right now feel?</strong>
+            </div>
+            <span>
+              {latestEntry
+                ? `Last: ${latestEntry.mood}/5 · ${new Date(latestEntry.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+                : "No pressure"}
+            </span>
+          </div>
+          <div className="home-pulse-buttons" role="group" aria-label="Select mood from 1 to 5">
+            {MOODS.map((m) => (
+              <button
+                key={m.value}
+                type="button"
+                className={`home-pulse-btn${quickMood === m.value ? " selected" : ""}`}
+                aria-pressed={quickMood === m.value}
+                onClick={() => {
+                  setQuickMood(m.value);
+                  setQuickSavedText("");
+                }}
+              >
+                <span aria-hidden="true">{m.face}</span>
+                <span>{m.label}</span>
+              </button>
+            ))}
+          </div>
+          {quickMood !== null && (
+            <form className="home-pulse-save-row" onSubmit={handleQuickCheckIn}>
+              <Input
+                value={quickNote}
+                onChange={(e) => setQuickNote(e.target.value)}
+                placeholder="Optional one-line note…"
+                maxLength={240}
+              />
+              <Button type="submit" size="sm">
+                <Check size={14} /> Save
+              </Button>
+            </form>
+          )}
+          {quickSavedText && (
+            <p className="home-pulse-feedback" role="status">
+              <Check size={14} /> {quickSavedText}{" "}
+              <Link to="/check-in">View trends &amp; PDF →</Link>
+            </p>
+          )}
+        </section>
+
+        <section className="home-wins-card glass-panel" aria-label="Small wins and comfort jar">
+          <div className="home-pulse-header">
+            <div>
+              <div className="card-kicker">SMALL WINS JAR</div>
+              <strong>One tiny steady moment today</strong>
+            </div>
+            {smallWins.length > 0 && (
+              <button type="button" className="inline-text-btn" onClick={handleDrawRandomWin}>
+                Remind me ({smallWins.length})
+              </button>
+            )}
+          </div>
+          <form className="home-pulse-save-row" onSubmit={handleSaveWin}>
+            <Input
+              value={winInput}
+              onChange={(e) => setWinInput(e.target.value)}
+              placeholder="e.g., Took a walk, finished 1 page, drank water"
+              maxLength={180}
+            />
+            <Button type="submit" variant="outline" size="sm" disabled={!winInput.trim()}>
+              <Plus size={14} /> Keep
+            </Button>
+          </form>
+          {drawnWin ? (
+            <div className="home-drawn-win glass-inset" role="status">
+              <Sun size={14} /> <span>&ldquo;{drawnWin}&rdquo;</span>
+            </div>
+          ) : (
+            <p className="home-wins-hint">
+              Save small steadying wins here so future-you can draw one on harder days.
+            </p>
+          )}
+        </section>
+      </div>
+
+      {threads.length > 0 && (
+        <section className="home-recent-threads glass-panel" aria-label="Recent conversations">
+          <div className="home-recent-head">
+            <div>
+              <div className="card-kicker">PICK UP WHERE YOU LEFT OFF</div>
+              <h2>Recent conversations</h2>
+            </div>
+            <Link to="/chat" className="home-option-link">
+              All threads <ArrowRight size={14} />
+            </Link>
+          </div>
+          <div className="home-thread-chips">
+            {threads.slice(0, 3).map((thread) => (
+              <Link
+                key={thread.id}
+                to="/chat/$threadId"
+                params={{ threadId: thread.id }}
+                className="home-thread-card glass-inset"
+              >
+                <strong>{thread.title}</strong>
+                <span>
+                  {thread.messages.length} message{thread.messages.length === 1 ? "" : "s"} ·{" "}
+                  {new Date(thread.updatedAt).toLocaleDateString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="home-option-grid" aria-label="Choose a MindBridge space">
         <Link className="home-option-card glass-panel" to="/check-in">
-          <span className="home-option-icon"><Heart size={20} /></span>
-          <span className="card-kicker">NOTICE HOW YOU FEEL</span>
-          <strong>Daily check-in</strong>
-          <span className="home-option-copy">Save a mood, optional sleep, and anything that shaped today.</span>
-          <span className="home-option-link">Open check-in <ArrowRight size={15} /></span>
+          <span className="home-option-icon">
+            <Heart size={20} />
+          </span>
+          <span className="card-kicker">
+            {checkIns.length > 0
+              ? `${checkIns.length} LOGGED · AVG ${summary.averageMood?.toFixed(1)}/5`
+              : "NOTICE HOW YOU FEEL"}
+          </span>
+          <strong>Daily check-in &amp; PDF</strong>
+          <span className="home-option-copy">
+            Use the Feelings Explorer, track mood &amp; sleep trends, and export a doctor-ready PDF.
+          </span>
+          <span className="home-option-link">
+            Open check-in <ArrowRight size={15} />
+          </span>
         </Link>
+
         <Link className="home-option-card glass-panel" to="/pause">
-          <span className="home-option-icon home-option-icon-lilac"><Wind size={20} /></span>
-          <span className="card-kicker">MAKE A LITTLE ROOM</span>
-          <strong>Small pause</strong>
-          <span className="home-option-copy">Find a quiet moment with a few gentle prompts.</span>
-          <span className="home-option-link">Take a pause <ArrowRight size={15} /></span>
+          <span className="home-option-icon home-option-icon-lilac">
+            <Wind size={20} />
+          </span>
+          <span className="card-kicker">INTERACTIVE CALM STUDIO</span>
+          <strong>Small pause &amp; untangler</strong>
+          <span className="home-option-copy">
+            Guided breathing pacer, 5-4-3-2-1 grounding, Thought Untangler, and Small Wins Jar.
+          </span>
+          <span className="home-option-link">
+            Take a pause <ArrowRight size={15} />
+          </span>
         </Link>
+
         <Link className="home-option-card glass-panel" to="/support">
-          <span className="home-option-icon home-option-icon-warm"><LifeBuoy size={20} /></span>
-          <span className="card-kicker">WHEN YOU NEED SOMEONE</span>
+          <span className="home-option-icon home-option-icon-warm">
+            <LifeBuoy size={20} />
+          </span>
+          <span className="card-kicker">ALWAYS AVAILABLE</span>
           <strong>Get support</strong>
-          <span className="home-option-copy">See trusted next steps and support contacts in India.</span>
-          <span className="home-option-link">Find support <ArrowRight size={15} /></span>
+          <span className="home-option-copy">
+            Verified India helplines (Tele-MANAS 14416, CHILDLINE 1098), reach-out scripts &amp;
+            safety plan.
+          </span>
+          <span className="home-option-link">
+            Find support <ArrowRight size={15} />
+          </span>
         </Link>
       </section>
 
       <section className="home-privacy-note glass-inset">
         <Brain size={18} />
-        <p>Your check-ins stay in this browser unless you choose to move them into an account later.</p>
-        <Link to="/check-in">Your check-ins <ArrowRight size={14} /></Link>
+        <p>
+          Want to customize color themes, low-stimulation mode, editable memory notes, or optional
+          cloud sync?
+        </p>
+        <Link to="/account">
+          Account &amp; themes <ArrowRight size={14} />
+        </Link>
       </section>
     </MindBridgeLayout>
   );

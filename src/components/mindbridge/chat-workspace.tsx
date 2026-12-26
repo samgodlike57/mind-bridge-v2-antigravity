@@ -1,0 +1,736 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  ArrowRight,
+  Brain,
+  Check,
+  Download,
+  Edit3,
+  Heart,
+  LifeBuoy,
+  LockKeyhole,
+  MessageCircleHeart,
+  Plus,
+  Send,
+  Sparkles,
+  Square,
+  Trash2,
+  Wind,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { MessageResponse } from "@/components/ai-elements/message";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import type { ChatThread, CompanionLanguage } from "@/lib/guest-data";
+import { assessTextSafety } from "@/lib/triage";
+import { CrisisCard } from "./crisis-card";
+import { GuardianGate } from "./guardian-gate";
+import { useMindBridge } from "./mindbridge-provider";
+
+const STARTER_PROMPTS: Record<CompanionLanguage, readonly string[]> = {
+  en: [
+    "My head feels noisy and I don't know where to start",
+    "I didn't sleep well and everything feels heavier today",
+    "Studies / exams have been stressing me out lately",
+    "Something small went well today and I want to unpack it",
+  ],
+  hinglish: [
+    "Aaj dimag bahut noisy lag raha hai, samajh nahi aa raha kya karun",
+    "Raat ko neend theek se nahi aayi aur sab heavy lag raha hai",
+    "Exams aur padhai ka pressure kaafi badh gaya hai",
+    "Aaj ek chhoti si acchi baat hui, share karna chahta hoon",
+  ],
+};
+
+interface ChatWorkspaceProps {
+  threadId?: string;
+  initialStarter?: string;
+}
+
+export function ChatWorkspace({ threadId, initialStarter }: ChatWorkspaceProps) {
+  const navigate = useNavigate();
+  const {
+    isReady,
+    demoMode,
+    threads,
+    memoryFacts,
+    preferences,
+    consentSatisfied,
+    chatStream,
+    createThread,
+    updateThreadMeta,
+    sendMessageToThread,
+    stopChatStream,
+    dismissSuggestedFact,
+    deleteThread,
+    addMemoryFact,
+    updateMemoryFact,
+    deleteMemoryFact,
+  } = useMindBridge();
+
+  const activeThread: ChatThread | null = useMemo(() => {
+    if (!threadId) return threads[0] ?? null;
+    return threads.find((t) => t.id === threadId) ?? null;
+  }, [threadId, threads]);
+
+  const [draft, setDraft] = useState("");
+  const [isMemoryOpen, setIsMemoryOpen] = useState(false);
+  const [newFactInput, setNewFactInput] = useState("");
+  const [editingFactId, setEditingFactId] = useState<string | null>(null);
+  const [editingFactText, setEditingFactText] = useState("");
+  const [isRenamingTitle, setIsRenamingTitle] = useState(false);
+  const [titleInput, setTitleInput] = useState("");
+  const [savedFactBanner, setSavedFactBanner] = useState("");
+
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const autoSentStarterRef = useRef<string | null>(null);
+
+  const activeLanguage: CompanionLanguage = activeThread?.language ?? preferences.language;
+  const includeMoodContext = activeThread?.includeMoodContext ?? true;
+
+  const isStreamingThisThread = Boolean(
+    chatStream?.isStreaming && (!activeThread || chatStream.threadId === activeThread.id),
+  );
+  const streamForThread =
+    chatStream && activeThread && chatStream.threadId === activeThread.id ? chatStream : null;
+
+  const latestSafety = useMemo(() => {
+    if (streamForThread?.safety && streamForThread.safety.level !== "green") {
+      return streamForThread.safety;
+    }
+    if (!activeThread) return null;
+    const lastUser = [...activeThread.messages].reverse().find((m) => m.role === "user");
+    return lastUser ? assessTextSafety(lastUser.content, activeLanguage) : null;
+  }, [streamForThread, activeThread, activeLanguage]);
+
+  const activeThreadTitle = activeThread?.title ?? "";
+  useEffect(() => {
+    if (activeThreadTitle) {
+      setTitleInput(activeThreadTitle);
+    }
+  }, [activeThreadTitle]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [activeThread?.messages.length, streamForThread?.content]);
+
+  const handleSend = useCallback(
+    async (rawText: string) => {
+      const trimmed = rawText.trim();
+      if (!trimmed || chatStream?.isStreaming) return;
+      setSavedFactBanner("");
+      setDraft("");
+      const createdOrUsed = await sendMessageToThread(activeThread?.id ?? null, trimmed);
+      if (createdOrUsed && createdOrUsed.id !== threadId) {
+        await navigate({ to: "/chat/$threadId", params: { threadId: createdOrUsed.id } });
+      }
+    },
+    [activeThread?.id, chatStream?.isStreaming, navigate, sendMessageToThread, threadId],
+  );
+
+  useEffect(() => {
+    if (
+      isReady &&
+      consentSatisfied &&
+      initialStarter &&
+      autoSentStarterRef.current !== initialStarter &&
+      !chatStream?.isStreaming
+    ) {
+      autoSentStarterRef.current = initialStarter;
+      void handleSend(initialStarter);
+    }
+  }, [isReady, consentSatisfied, initialStarter, chatStream?.isStreaming, handleSend]);
+
+  async function handleNewThread() {
+    const fresh = await createThread({
+      title: "A new conversation",
+      language: preferences.language,
+      includeMoodContext: true,
+    });
+    await navigate({ to: "/chat/$threadId", params: { threadId: fresh.id } });
+  }
+
+  async function handleDeleteThread(id: string) {
+    await deleteThread(id);
+    if (activeThread?.id === id) {
+      const remaining = threads.filter((t) => t.id !== id);
+      if (remaining[0]) {
+        await navigate({ to: "/chat/$threadId", params: { threadId: remaining[0].id } });
+      } else {
+        await navigate({ to: "/chat" });
+      }
+    }
+  }
+
+  function handleExportMarkdown() {
+    if (!activeThread) return;
+    const lines = [
+      `# ${activeThread.title}`,
+      `_MindBridge non-diagnostic reflection export (${new Date(activeThread.updatedAt).toLocaleString()})_`,
+      "",
+      ...activeThread.messages.map(
+        (m) => `**${m.role === "user" ? "You" : "MindBridge"}:**\n${m.content}`,
+      ),
+    ].join("\n\n");
+    const blob = new Blob([lines], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `mindbridge-chat-${activeThread.id.slice(0, 8)}.md`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function handleSubmitForm(event: FormEvent) {
+    event.preventDefault();
+    await handleSend(draft);
+  }
+
+  if (isReady && !consentSatisfied && !demoMode) {
+    return (
+      <>
+        <section className="page-intro" aria-labelledby="chat-page-title">
+          <div className="eyebrow">
+            <span /> REFLECTIVE COMPANION
+          </div>
+          <h1 id="chat-page-title">A calm space to talk things out.</h1>
+          <p>English or casual Hinglish—non-diagnostic reflection at your own pace.</p>
+        </section>
+        <GuardianGate featureName="starting a private reflection chat" />
+      </>
+    );
+  }
+
+  const displayedMessages = activeThread?.messages ?? [];
+  const missingRequestedThread = Boolean(
+    threadId && isReady && !activeThread && threads.length > 0,
+  );
+  const suggestedFact = streamForThread?.suggestedFact ?? null;
+
+  return (
+    <>
+      <section className="page-intro" aria-labelledby="chat-page-title">
+        <div className="eyebrow">
+          <span /> REFLECTIVE COMPANION
+        </div>
+        <h1 id="chat-page-title">Say whatever is on your mind.</h1>
+        <p>
+          Each conversation has its own saved URL so you can come back anytime. MindBridge listens,
+          helps organize thoughts, and stays non-diagnostic.
+        </p>
+      </section>
+
+      <div className="chat-workspace-grid">
+        <aside className="chat-thread-rail glass-panel" aria-label="Saved conversations">
+          <div className="chat-rail-head">
+            <div>
+              <div className="card-kicker">THREADS</div>
+              <strong>{threads.length} saved</strong>
+            </div>
+            <Button type="button" size="sm" onClick={handleNewThread} disabled={!isReady}>
+              <Plus size={15} /> New chat
+            </Button>
+          </div>
+
+          <div className="chat-thread-list">
+            {threads.length === 0 ? (
+              <div className="chat-thread-empty glass-inset">
+                <MessageCircleHeart size={18} />
+                <p>Start typing on the right to open your first conversation thread.</p>
+              </div>
+            ) : (
+              threads.map((thread) => {
+                const isSelected = activeThread?.id === thread.id;
+                return (
+                  <div key={thread.id} className={`chat-thread-item${isSelected ? " active" : ""}`}>
+                    <Link
+                      to="/chat/$threadId"
+                      params={{ threadId: thread.id }}
+                      className="chat-thread-link"
+                    >
+                      <strong>{thread.title}</strong>
+                      <span>
+                        {thread.messages.length} msg{thread.messages.length === 1 ? "" : "s"} ·{" "}
+                        {thread.language === "hinglish" ? "Hinglish" : "English"} ·{" "}
+                        {new Date(thread.updatedAt).toLocaleDateString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </span>
+                    </Link>
+                    {!demoMode && (
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <button
+                            type="button"
+                            className="chat-thread-delete"
+                            aria-label={`Delete conversation ${thread.title}`}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent className="wipe-dialog">
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete this conversation?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This permanently deletes &ldquo;{thread.title}&rdquo; and its
+                              messages.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Keep thread</AlertDialogCancel>
+                            <AlertDialogAction
+                              className="wipe-confirm"
+                              onClick={() => handleDeleteThread(thread.id)}
+                            >
+                              Delete thread
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="chat-rail-memory-summary glass-inset">
+            <div className="chat-rail-memory-top">
+              <span>
+                <Brain size={14} /> Editable memory ({memoryFacts.length})
+              </span>
+              <button type="button" onClick={() => setIsMemoryOpen((v) => !v)}>
+                {isMemoryOpen ? "Hide" : "Manage"}
+              </button>
+            </div>
+            <p>You control every saved note—add, edit, or delete anytime.</p>
+          </div>
+        </aside>
+
+        <section className="chat-main-panel glass-panel" aria-label="Active conversation">
+          <div className="chat-toolbar">
+            <div className="chat-toolbar-title">
+              {activeThread && isRenamingTitle ? (
+                <form
+                  className="chat-rename-form"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    await updateThreadMeta(activeThread.id, { title: titleInput });
+                    setIsRenamingTitle(false);
+                  }}
+                >
+                  <Input
+                    value={titleInput}
+                    onChange={(e) => setTitleInput(e.target.value)}
+                    maxLength={120}
+                    aria-label="Conversation title"
+                  />
+                  <Button type="submit" size="sm">
+                    Save
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setIsRenamingTitle(false)}
+                  >
+                    Cancel
+                  </Button>
+                </form>
+              ) : (
+                <div className="chat-title-display">
+                  <h2>{activeThread ? activeThread.title : "New reflection space"}</h2>
+                  {activeThread && !demoMode && (
+                    <button
+                      type="button"
+                      className="chat-icon-btn"
+                      aria-label="Rename conversation"
+                      onClick={() => {
+                        setTitleInput(activeThread.title);
+                        setIsRenamingTitle(true);
+                      }}
+                    >
+                      <Edit3 size={14} />
+                    </button>
+                  )}
+                </div>
+              )}
+              <div className="chat-meta-subline">
+                <span>
+                  <LockKeyhole size={12} />{" "}
+                  {streamForThread?.source === "gateway"
+                    ? "Connected via server AI Gateway"
+                    : "Private reflection companion"}
+                </span>
+                {activeThread && (
+                  <span>
+                    URL: <code>/chat/{activeThread.id.slice(0, 8)}…</code>
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="chat-toolbar-controls">
+              <div className="lang-switch" role="group" aria-label="Response language">
+                <button
+                  type="button"
+                  className={activeLanguage === "en" ? "active" : ""}
+                  onClick={() => {
+                    if (activeThread && !demoMode) {
+                      void updateThreadMeta(activeThread.id, { language: "en" });
+                    }
+                  }}
+                >
+                  English
+                </button>
+                <button
+                  type="button"
+                  className={activeLanguage === "hinglish" ? "active" : ""}
+                  onClick={() => {
+                    if (activeThread && !demoMode) {
+                      void updateThreadMeta(activeThread.id, { language: "hinglish" });
+                    }
+                  }}
+                >
+                  Hinglish
+                </button>
+              </div>
+
+              {activeThread && !demoMode && (
+                <button
+                  type="button"
+                  className={`chat-chip-btn${includeMoodContext ? " active" : ""}`}
+                  aria-pressed={includeMoodContext}
+                  onClick={() =>
+                    void updateThreadMeta(activeThread.id, {
+                      includeMoodContext: !includeMoodContext,
+                    })
+                  }
+                  title="Choose whether your latest mood check-in is shared as context with the companion"
+                >
+                  <Heart size={13} /> Mood context: {includeMoodContext ? "On" : "Off"}
+                </button>
+              )}
+
+              <button
+                type="button"
+                className={`chat-chip-btn${isMemoryOpen ? " active" : ""}`}
+                onClick={() => setIsMemoryOpen((v) => !v)}
+              >
+                <Brain size={13} /> Memory ({memoryFacts.length})
+              </button>
+
+              {activeThread && activeThread.messages.length > 0 && (
+                <button
+                  type="button"
+                  className="chat-chip-btn"
+                  onClick={handleExportMarkdown}
+                  title="Download conversation as Markdown"
+                >
+                  <Download size={13} /> Export
+                </button>
+              )}
+            </div>
+          </div>
+
+          {missingRequestedThread && (
+            <div className="chat-notice-banner glass-inset" role="status">
+              <span>
+                We couldn&apos;t find that conversation ID in this storage space. Pick a thread on
+                the left or start a new one.
+              </span>
+            </div>
+          )}
+
+          {isMemoryOpen && (
+            <section
+              className="memory-drawer glass-inset"
+              aria-label="Editable conversation memory"
+            >
+              <div className="memory-drawer-header">
+                <div>
+                  <strong>What MindBridge remembers for you</strong>
+                  <p>
+                    Only items listed here are included in conversation context. Edit or remove
+                    anything anytime.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="chat-icon-btn"
+                  aria-label="Close memory panel"
+                  onClick={() => setIsMemoryOpen(false)}
+                >
+                  <X size={15} />
+                </button>
+              </div>
+
+              {!demoMode && (
+                <form
+                  className="memory-add-form"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!newFactInput.trim()) return;
+                    await addMemoryFact(newFactInput);
+                    setNewFactInput("");
+                  }}
+                >
+                  <Input
+                    value={newFactInput}
+                    onChange={(e) => setNewFactInput(e.target.value)}
+                    placeholder="Add a helpful note (e.g., Prefer simple breathing cues when anxious)"
+                    maxLength={500}
+                  />
+                  <Button type="submit" size="sm">
+                    <Plus size={14} /> Add note
+                  </Button>
+                </form>
+              )}
+
+              {memoryFacts.length === 0 ? (
+                <p className="memory-empty">No saved context notes yet.</p>
+              ) : (
+                <ul className="memory-list">
+                  {memoryFacts.map((fact) => (
+                    <li key={fact.id} className="memory-item">
+                      {editingFactId === fact.id ? (
+                        <form
+                          className="memory-edit-row"
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            await updateMemoryFact(fact.id, editingFactText);
+                            setEditingFactId(null);
+                          }}
+                        >
+                          <Input
+                            value={editingFactText}
+                            onChange={(e) => setEditingFactText(e.target.value)}
+                            maxLength={500}
+                          />
+                          <Button type="submit" size="sm">
+                            Save
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEditingFactId(null)}
+                          >
+                            Cancel
+                          </Button>
+                        </form>
+                      ) : (
+                        <>
+                          <span>{fact.fact}</span>
+                          {!demoMode && (
+                            <div className="memory-item-actions">
+                              <button
+                                type="button"
+                                aria-label="Edit note"
+                                onClick={() => {
+                                  setEditingFactId(fact.id);
+                                  setEditingFactText(fact.fact);
+                                }}
+                              >
+                                <Edit3 size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Delete note"
+                                onClick={() => void deleteMemoryFact(fact.id)}
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          <div className="chat-messages-scroll" role="log" aria-live="polite">
+            {displayedMessages.length === 0 && !isStreamingThisThread ? (
+              <div className="chat-empty-state">
+                <div className="chat-empty-icon">
+                  <Sparkles size={22} />
+                </div>
+                <h3>Start with whatever feels truest right now</h3>
+                <p>
+                  You can write in English or casual Hinglish. Nothing has to be neat or polished.
+                </p>
+                <div className="chat-starters-grid">
+                  {STARTER_PROMPTS[activeLanguage].map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      className="chat-starter-chip glass-inset"
+                      onClick={() => void handleSend(prompt)}
+                    >
+                      {prompt} <ArrowRight size={13} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="chat-messages-stack">
+                {displayedMessages.map((msg) => (
+                  <article
+                    key={msg.id}
+                    className={`chat-bubble-row ${msg.role === "user" ? "from-user" : "from-assistant"}`}
+                  >
+                    <div className="chat-bubble-meta">
+                      <span>{msg.role === "user" ? "You" : "MindBridge"}</span>
+                      <time dateTime={msg.createdAt}>
+                        {new Date(msg.createdAt).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </time>
+                    </div>
+                    <div className="chat-bubble-body">
+                      {msg.role === "assistant" ? (
+                        <MessageResponse>{msg.content}</MessageResponse>
+                      ) : (
+                        <p>{msg.content}</p>
+                      )}
+                    </div>
+                  </article>
+                ))}
+
+                {isStreamingThisThread && (
+                  <article className="chat-bubble-row from-assistant">
+                    <div className="chat-bubble-meta">
+                      <span>MindBridge</span>
+                      <span>Thinking with you…</span>
+                    </div>
+                    <div className="chat-bubble-body">
+                      {streamForThread?.content ? (
+                        <MessageResponse isAnimating>{streamForThread.content}</MessageResponse>
+                      ) : (
+                        <p className="chat-typing-dots">Taking a quiet moment to respond…</p>
+                      )}
+                    </div>
+                  </article>
+                )}
+
+                <div ref={messagesEndRef} />
+              </div>
+            )}
+          </div>
+
+          {latestSafety && latestSafety.level !== "green" && (
+            <CrisisCard assessment={latestSafety} compact={latestSafety.level === "yellow"} />
+          )}
+
+          {suggestedFact && !demoMode && !isStreamingThisThread && (
+            <div className="memory-suggestion-bar glass-inset" role="status">
+              <div className="memory-suggestion-copy">
+                <Brain size={15} />
+                <span>
+                  Remember for future chats? <strong>&ldquo;{suggestedFact}&rdquo;</strong>
+                </span>
+              </div>
+              <div className="memory-suggestion-actions">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={async () => {
+                    await addMemoryFact(suggestedFact);
+                    setSavedFactBanner("Saved to your editable memory.");
+                    dismissSuggestedFact();
+                  }}
+                >
+                  <Check size={14} /> Save note
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={dismissSuggestedFact}>
+                  No thanks
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {savedFactBanner && (
+            <p className="chat-inline-feedback" role="status">
+              {savedFactBanner}
+            </p>
+          )}
+
+          {streamForThread?.error && (
+            <p className="consent-error" role="alert">
+              {streamForThread.error}
+            </p>
+          )}
+
+          {displayedMessages.length > 0 && !isStreamingThisThread && (
+            <div className="chat-quick-next-links">
+              <Link to="/pause">
+                <Wind size={13} /> 60s grounding pause
+              </Link>
+              <Link to="/check-in">
+                <Heart size={13} /> Log check-in
+              </Link>
+              <Link to="/support">
+                <LifeBuoy size={13} /> Support options
+              </Link>
+            </div>
+          )}
+
+          <form className="chat-composer" onSubmit={handleSubmitForm}>
+            <Textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void handleSend(draft);
+                }
+              }}
+              placeholder={
+                activeLanguage === "hinglish"
+                  ? "Apni baat likho (English ya Hinglish mein)… Enter to send"
+                  : "Write what's on your mind… (Enter to send, Shift+Enter for new line)"
+              }
+              maxLength={4000}
+              disabled={!isReady}
+              className="chat-composer-input"
+              aria-label="Message MindBridge"
+            />
+            <div className="chat-composer-footer">
+              <span className="chat-composer-hint">
+                Non-diagnostic reflection · Keeps recent 14 messages + approved memory
+              </span>
+              {isStreamingThisThread ? (
+                <Button type="button" variant="outline" onClick={stopChatStream}>
+                  <Square size={14} /> Stop
+                </Button>
+              ) : (
+                <Button type="submit" disabled={!isReady || draft.trim().length === 0}>
+                  <Send size={14} /> Send
+                </Button>
+              )}
+            </div>
+          </form>
+        </section>
+      </div>
+    </>
+  );
+}

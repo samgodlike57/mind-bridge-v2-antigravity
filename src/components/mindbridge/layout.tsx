@@ -4,24 +4,41 @@ import {
   Brain,
   ChevronRight,
   CircleHelp,
+  EyeOff,
+  FlaskConical,
   Heart,
   LifeBuoy,
   LockKeyhole,
+  MessageCircleHeart,
   Moon,
+  Palette,
   ShieldCheck,
   Sun,
+  UserCheck,
   Wind,
+  X,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { CalmingPalette } from "@/lib/guest-data";
+import { useMindBridge } from "./mindbridge-provider";
+import { QuickVeil } from "./quick-veil";
 
-type MindBridgePage = "home" | "check-in" | "pause" | "support";
+type MindBridgePage = "home" | "chat" | "check-in" | "pause" | "support" | "account";
 
 const navigation = [
   { id: "home", to: "/", label: "Home", icon: Brain },
+  { id: "chat", to: "/chat", label: "Reflect chat", icon: MessageCircleHeart },
   { id: "check-in", to: "/check-in", label: "Daily check-in", icon: Heart },
   { id: "pause", to: "/pause", label: "Small pause", icon: Wind },
   { id: "support", to: "/support", label: "Get support", icon: LifeBuoy },
+  { id: "account", to: "/account", label: "Account", icon: UserCheck },
 ] as const;
+
+const PALETTE_ORDER: readonly { id: CalmingPalette; label: string }[] = [
+  { id: "sage", label: "Sage Mist" },
+  { id: "ocean", label: "Still Water" },
+  { id: "oat", label: "Warm Oat" },
+];
 
 interface MindBridgeLayoutProps {
   active: MindBridgePage;
@@ -29,7 +46,11 @@ interface MindBridgeLayoutProps {
 }
 
 export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
+  const { authUser, demoMode, palette, calmMotion, preferences, setPalette, toggleDemoMode } =
+    useMindBridge();
   const [isDark, setIsDark] = useState(false);
+  const [veilOpen, setVeilOpen] = useState(false);
+  const lastEscRef = useRef<number>(0);
 
   useEffect(() => {
     let savedTheme = false;
@@ -49,6 +70,21 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
     return () => window.removeEventListener("mindbridge:theme-reset", resetTheme);
   }, []);
 
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      const now = Date.now();
+      if (now - lastEscRef.current < 480) {
+        setVeilOpen((open) => !open);
+        lastEscRef.current = 0;
+      } else {
+        lastEscRef.current = now;
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   function toggleTheme() {
     setIsDark((current) => {
       const next = !current;
@@ -62,8 +98,28 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
     });
   }
 
+  function cyclePalette() {
+    const idx = PALETTE_ORDER.findIndex((item) => item.id === palette);
+    const next = PALETTE_ORDER[(idx + 1) % PALETTE_ORDER.length] ?? PALETTE_ORDER[0]!;
+    setPalette(next.id);
+  }
+
+  const currentPaletteLabel =
+    PALETTE_ORDER.find((item) => item.id === palette)?.label ?? "Sage Mist";
+
+  const statusLabel = demoMode
+    ? "Sample data preview"
+    : authUser
+      ? preferences.displayAlias
+        ? `Synced · ${preferences.displayAlias}`
+        : "Signed-in account"
+      : "Browser-only guest";
+
   return (
-    <div className={`mindbridge-shell${isDark ? " dark" : ""}`}>
+    <div
+      className={`mindbridge-shell${isDark ? " dark" : ""}${calmMotion ? " calm-motion" : ""}`}
+      data-palette={palette}
+    >
       <div className="ambient-orb ambient-orb-one" aria-hidden="true" />
       <div className="ambient-orb ambient-orb-two" aria-hidden="true" />
 
@@ -95,10 +151,27 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
           </nav>
 
           <div className="sidebar-note glass-inset">
-            <div className="sidebar-note-icon"><LockKeyhole size={17} /></div>
-            <p>Your thoughts are yours. There’s no right way to use this space.</p>
+            <div className="sidebar-note-icon">
+              <LockKeyhole size={17} />
+            </div>
+            <p>
+              Your thoughts are yours. Stay browser-only or switch to an optional account anytime.
+            </p>
           </div>
-          <div className="sidebar-bottom"><span className="preview-dot" /> Preview mode</div>
+
+          <button
+            type="button"
+            className={`sidebar-sample-btn${demoMode ? " active" : ""}`}
+            aria-pressed={demoMode}
+            onClick={() => toggleDemoMode()}
+          >
+            <FlaskConical size={14} />
+            <span>{demoMode ? "Sample preview: On" : "Try sample data"}</span>
+          </button>
+
+          <div className="sidebar-bottom">
+            <span className={`preview-dot${demoMode ? " demo" : ""}`} /> {statusLabel}
+          </div>
         </aside>
 
         <main className="mindbridge-main">
@@ -106,8 +179,29 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
             <Link className="mobile-wordmark" to="/" aria-label="MindBridge home">
               mindbridge<span className="brand-period">.</span>
             </Link>
-            <div className="preview-tag"><span className="preview-dot" /> Your calm corner</div>
+            <div className="preview-tag">
+              <span className={`preview-dot${demoMode ? " demo" : ""}`} /> {statusLabel}
+            </div>
             <div className="topbar-actions">
+              <button
+                type="button"
+                className="palette-cycle-btn glass-button"
+                onClick={cyclePalette}
+                aria-label={`Change calming palette (currently ${currentPaletteLabel})`}
+                title={`Palette: ${currentPaletteLabel} (click to switch)`}
+              >
+                <Palette size={15} />
+                <span>{currentPaletteLabel}</span>
+              </button>
+              <button
+                type="button"
+                className="glass-button"
+                onClick={() => setVeilOpen(true)}
+                aria-label="Quick hide screen under study cover (or press Escape twice)"
+                title="Quick hide (Esc × 2)"
+              >
+                <EyeOff size={16} />
+              </button>
               <button
                 className="theme-toggle glass-button"
                 type="button"
@@ -117,28 +211,56 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
               >
                 {isDark ? <Sun size={17} /> : <Moon size={17} />}
               </button>
-              <Link className="top-help-link" to="/support">
-                <CircleHelp size={17} /><span>Need help?</span>
+              <Link
+                className="top-help-link"
+                to="/support"
+                aria-label="Need help? Open support contacts"
+              >
+                <CircleHelp size={17} />
+                <span>Need help?</span>
               </Link>
             </div>
           </header>
 
+          {demoMode && (
+            <div className="demo-banner glass-inset" role="status">
+              <div className="demo-banner-copy">
+                <FlaskConical size={16} />
+                <span>
+                  <strong>Sample data preview active:</strong> viewing synthetic 14-day entries.
+                  Your own check-ins and chats remain untouched.
+                </span>
+              </div>
+              <button type="button" className="demo-exit-btn" onClick={() => toggleDemoMode(false)}>
+                <X size={14} /> Exit preview
+              </button>
+            </div>
+          )}
+
           <div className="page-content-shell">{children}</div>
 
           <section className="disclaimer glass-inset" aria-label="MindBridge is not medical care">
-            <div className="disclaimer-mark"><ShieldCheck size={17} /></div>
+            <div className="disclaimer-mark">
+              <ShieldCheck size={17} />
+            </div>
             <p>
-              MindBridge is for reflection and organizing thoughts. It doesn’t diagnose or replace
-              care from a qualified professional.
+              MindBridge is for reflection and organizing observations. It doesn’t diagnose,
+              prescribe, or replace care from a qualified professional.
             </p>
           </section>
 
           <footer className="page-footer">
-            <span>MindBridge <span className="footer-separator">·</span> A gentle space to reflect</span>
-            <Link to="/support">Support is always okay to ask for <ArrowRight size={13} /></Link>
+            <span>
+              MindBridge <span className="footer-separator">·</span> Private-first reflection space
+            </span>
+            <Link to="/support">
+              Support is always okay to ask for <ArrowRight size={13} />
+            </Link>
           </footer>
         </main>
       </div>
+
+      <QuickVeil open={veilOpen} onClose={() => setVeilOpen(false)} />
     </div>
   );
 }
