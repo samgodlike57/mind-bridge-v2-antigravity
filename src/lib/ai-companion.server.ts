@@ -167,6 +167,19 @@ async function streamOpenAiCompatibleSse(
   return emittedAny;
 }
 
+function readServerEnv(name: string): string | undefined {
+  const cfEnv = (globalThis as { __env__?: Record<string, unknown> }).__env__;
+  const cfVal = cfEnv?.[name];
+  if (typeof cfVal === "string" && cfVal.trim().length > 0) {
+    return cfVal.trim();
+  }
+  const procVal = typeof process !== "undefined" ? process.env?.[name] : undefined;
+  if (typeof procVal === "string" && procVal.trim().length > 0) {
+    return procVal.trim();
+  }
+  return undefined;
+}
+
 async function streamGeminiSse(
   apiKey: string,
   systemPrompt: string,
@@ -174,31 +187,43 @@ async function streamGeminiSse(
   onDelta: (text: string) => void,
   signal?: AbortSignal,
 ): Promise<boolean> {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(
-    apiKey,
-  )}`;
+  const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+  let res: Response | null = null;
+  let lastStatus = 0;
 
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    ...(signal ? { signal } : {}),
-    body: JSON.stringify({
-      systemInstruction: {
-        parts: [{ text: systemPrompt }],
-      },
-      contents: messages.map((m) => ({
-        role: m.role === "assistant" ? "model" : "user",
-        parts: [{ text: m.content.slice(0, 4000) }],
-      })),
-      generationConfig: {
-        maxOutputTokens: 650,
-        temperature: 0.7,
-      },
-    }),
-  });
+  for (const model of models) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(
+      apiKey,
+    )}`;
 
-  if (!res.ok || !res.body) {
-    throw new Error(`Gemini returned ${res.status}`);
+    const attempt = await fetch(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      ...(signal ? { signal } : {}),
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: systemPrompt }],
+        },
+        contents: messages.map((m) => ({
+          role: m.role === "assistant" ? "model" : "user",
+          parts: [{ text: m.content.slice(0, 4000) }],
+        })),
+        generationConfig: {
+          maxOutputTokens: 650,
+          temperature: 0.7,
+        },
+      }),
+    });
+
+    if (attempt.ok && attempt.body) {
+      res = attempt;
+      break;
+    }
+    lastStatus = attempt.status;
+  }
+
+  if (!res || !res.body) {
+    throw new Error(`Gemini returned ${lastStatus}`);
   }
 
   const reader = res.body.getReader();
@@ -246,10 +271,10 @@ export async function createCompanionSseStream(
   const safety = assessTextSafety(lastUserMessage, input.language);
   const suggestedFact = extractSuggestedMemoryFact(lastUserMessage);
 
-  const geminiKey = process.env["GEMINI_API_KEY"]?.trim();
-  const groqKey = process.env["GROQ_API_KEY"]?.trim();
-  const openaiKey = process.env["OPENAI_API_KEY"]?.trim();
-  const lovableKey = process.env["LOVABLE_API_KEY"]?.trim();
+  const geminiKey = readServerEnv("GEMINI_API_KEY");
+  const groqKey = readServerEnv("GROQ_API_KEY");
+  const openaiKey = readServerEnv("OPENAI_API_KEY");
+  const lovableKey = readServerEnv("LOVABLE_API_KEY");
 
   const hasAnyProvider = Boolean(geminiKey || groqKey || openaiKey || lovableKey);
 
