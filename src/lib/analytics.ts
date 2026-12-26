@@ -65,8 +65,10 @@ export function ensureGtagLoaded(measurementId: string): boolean {
     window.dataLayer = [];
   }
   if (typeof window.gtag !== "function") {
-    window.gtag = function gtag(...args: unknown[]) {
-      window.dataLayer?.push(args);
+    // gtag.js ignores plain Arrays and strictly requires real IArguments entries in dataLayer.
+    window.gtag = function gtag() {
+      // eslint-disable-next-line prefer-rest-params
+      window.dataLayer?.push(arguments);
     };
   }
 
@@ -82,7 +84,6 @@ export function ensureGtagLoaded(measurementId: string): boolean {
       send_page_view: false,
       allow_google_signals: false,
       allow_ad_personalization_signals: false,
-      restricted_data_processing: true,
     });
   }
 

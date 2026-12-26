@@ -49,6 +49,8 @@ describe("Privacy-preserving Google Analytics 4 helper", () => {
     const spyCalls: unknown[][] = [];
     expect(ensureGtagLoaded("G-VALID12345")).toBe(true);
     expect(document.getElementById("mindbridge-ga4-gtag")).not.toBeNull();
+    expect(Object.prototype.toString.call(window.dataLayer?.[0])).toBe("[object Arguments]");
+    expect(Object.prototype.toString.call(window.dataLayer?.[1])).toBe("[object Arguments]");
 
     const originalGtag = window.gtag;
     window.gtag = vi.fn((...args: unknown[]) => {
