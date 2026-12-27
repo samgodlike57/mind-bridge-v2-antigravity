@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { Compass, Grid2x2, Sparkles } from "lucide-react";
 import { useState } from "react";
 
 interface FeelingGroup {
@@ -7,6 +7,45 @@ interface FeelingGroup {
   hint: string;
   words: readonly string[];
 }
+
+interface QuadrantZone {
+  id: "high-unpleasant" | "high-pleasant" | "low-unpleasant" | "low-pleasant";
+  title: string;
+  axis: string;
+  toneClass: string;
+  words: readonly string[];
+}
+
+const EMOTION_QUADRANTS: readonly QuadrantZone[] = [
+  {
+    id: "high-unpleasant",
+    title: "Tense or Restless",
+    axis: "High energy · Heavy",
+    toneClass: "quad-tense",
+    words: ["Overwhelmed", "Panicky", "Pressured", "Worry-looping", "Irritable"],
+  },
+  {
+    id: "high-pleasant",
+    title: "Uplifted or Hopeful",
+    axis: "High energy · Bright",
+    toneClass: "quad-uplifted",
+    words: ["Hopeful", "Relieved", "Proud", "Motivated", "Grateful"],
+  },
+  {
+    id: "low-unpleasant",
+    title: "Heavy or Drained",
+    axis: "Low energy · Heavy",
+    toneClass: "quad-heavy",
+    words: ["Burned out", "Lonely", "Sleep-deprived", "Numb", "Disappointed"],
+  },
+  {
+    id: "low-pleasant",
+    title: "Calm or Grounded",
+    axis: "Low energy · Steady",
+    toneClass: "quad-calm",
+    words: ["Calm", "Balanced", "Grounded", "Quiet", "Content"],
+  },
+];
 
 const FEELING_GROUPS: readonly FeelingGroup[] = [
   {
@@ -58,6 +97,7 @@ export function FeelingsPicker({
   onToggleWord,
   onStartChatWithFeelings,
 }: FeelingsPickerProps) {
+  const [viewMode, setViewMode] = useState<"quadrant" | "zones">("quadrant");
   const [activeGroupId, setActiveGroupId] = useState<string>("restless");
   const activeGroup = FEELING_GROUPS.find((g) => g.id === activeGroupId) ?? FEELING_GROUPS[0]!;
 
@@ -66,55 +106,118 @@ export function FeelingsPicker({
       <div className="feelings-picker-head">
         <div>
           <strong>Not sure how to put it in words?</strong>
-          <span>Pick an energy zone, then tap 1–3 feelings that match.</span>
+          <span>Tap 1–3 feelings using the 2D Energy × Comfort map or browse all word zones.</span>
         </div>
-        {selectedWords.length > 0 && onStartChatWithFeelings && (
-          <button
-            type="button"
-            className="mini-action-link"
-            onClick={() => onStartChatWithFeelings(selectedWords)}
-          >
-            <Sparkles size={13} /> Reflect on these
-          </button>
-        )}
-      </div>
-
-      <div className="feelings-zones-row" role="tablist" aria-label="Feeling zones">
-        {FEELING_GROUPS.map((group) => (
-          <button
-            key={group.id}
-            type="button"
-            role="tab"
-            aria-selected={group.id === activeGroupId}
-            className={`feelings-zone-btn${group.id === activeGroupId ? " active" : ""}`}
-            onClick={() => setActiveGroupId(group.id)}
-          >
-            <strong>{group.label}</strong>
-            <span>{group.hint}</span>
-          </button>
-        ))}
-      </div>
-
-      <div
-        className="feelings-words-grid"
-        role="group"
-        aria-label={`${activeGroup.label} feelings`}
-      >
-        {activeGroup.words.map((word) => {
-          const isSelected = selectedWords.includes(word);
-          return (
+        <div className="feelings-head-actions">
+          <div className="lang-switch" role="group" aria-label="Feelings view mode">
             <button
-              key={word}
               type="button"
-              aria-pressed={isSelected}
-              className={`tag-chip${isSelected ? " active" : ""}`}
-              onClick={() => onToggleWord(word)}
+              className={viewMode === "quadrant" ? "active" : ""}
+              onClick={() => setViewMode("quadrant")}
             >
-              {word}
+              <Grid2x2 size={12} /> 2D Map
             </button>
-          );
-        })}
+            <button
+              type="button"
+              className={viewMode === "zones" ? "active" : ""}
+              onClick={() => setViewMode("zones")}
+            >
+              <Compass size={12} /> 6 Zones
+            </button>
+          </div>
+          {selectedWords.length > 0 && onStartChatWithFeelings && (
+            <button
+              type="button"
+              className="mini-action-link"
+              onClick={() => onStartChatWithFeelings(selectedWords)}
+            >
+              <Sparkles size={13} /> Reflect on these
+            </button>
+          )}
+        </div>
       </div>
+
+      {viewMode === "quadrant" ? (
+        <div className="emotion-quadrant-wrap">
+          <div className="quadrant-axis-top" aria-hidden="true">
+            <span>↑ HIGHER ENERGY</span>
+          </div>
+          <div
+            className="emotion-quadrant-grid"
+            role="group"
+            aria-label="Two-dimensional emotion quadrant map"
+          >
+            {EMOTION_QUADRANTS.map((quad) => (
+              <div key={quad.id} className={`emotion-quad-cell ${quad.toneClass}`}>
+                <div className="emotion-quad-head">
+                  <strong>{quad.title}</strong>
+                  <span>{quad.axis}</span>
+                </div>
+                <div className="feelings-words-grid">
+                  {quad.words.map((word) => {
+                    const isSelected = selectedWords.includes(word);
+                    return (
+                      <button
+                        key={word}
+                        type="button"
+                        aria-pressed={isSelected}
+                        className={`tag-chip${isSelected ? " active" : ""}`}
+                        onClick={() => onToggleWord(word)}
+                      >
+                        {word}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="quadrant-axis-bottom" aria-hidden="true">
+            <span>← More draining</span>
+            <span>↓ LOWER ENERGY</span>
+            <span>More steadying →</span>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="feelings-zones-row" role="tablist" aria-label="Feeling zones">
+            {FEELING_GROUPS.map((group) => (
+              <button
+                key={group.id}
+                type="button"
+                role="tab"
+                aria-selected={group.id === activeGroupId}
+                className={`feelings-zone-btn${group.id === activeGroupId ? " active" : ""}`}
+                onClick={() => setActiveGroupId(group.id)}
+              >
+                <strong>{group.label}</strong>
+                <span>{group.hint}</span>
+              </button>
+            ))}
+          </div>
+
+          <div
+            className="feelings-words-grid"
+            role="group"
+            aria-label={`${activeGroup.label} feelings`}
+          >
+            {activeGroup.words.map((word) => {
+              const isSelected = selectedWords.includes(word);
+              return (
+                <button
+                  key={word}
+                  type="button"
+                  aria-pressed={isSelected}
+                  className={`tag-chip${isSelected ? " active" : ""}`}
+                  onClick={() => onToggleWord(word)}
+                >
+                  {word}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
     </div>
   );
 }

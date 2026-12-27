@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Brain,
   Check,
+  Compass,
   FlaskConical,
   Heart,
   LifeBuoy,
@@ -148,10 +149,19 @@ function HomePage() {
               <div className="eyebrow">
                 <span /> A CALM SPACE FOR YOU
               </div>
-              <button type="button" className="home-demo-link" onClick={() => toggleDemoMode()}>
-                <FlaskConical size={13} />{" "}
-                {demoMode ? "Exit sample preview" : "Preview with sample data"}
-              </button>
+              <div className="home-hero-links-group">
+                <button
+                  type="button"
+                  className="home-demo-link home-guide-link"
+                  onClick={() => window.dispatchEvent(new CustomEvent("mindbridge:open-guide"))}
+                >
+                  <Compass size={13} /> How to use
+                </button>
+                <button type="button" className="home-demo-link" onClick={() => toggleDemoMode()}>
+                  <FlaskConical size={13} />{" "}
+                  {demoMode ? "Exit sample preview" : "Preview with sample data"}
+                </button>
+              </div>
             </div>
 
             <h1 id="welcome-title">You don’t have to carry it all at once.</h1>

@@ -27,6 +27,7 @@ import {
 } from "recharts";
 import { CrisisCard } from "@/components/mindbridge/crisis-card";
 import { FeelingsPicker } from "@/components/mindbridge/feelings-picker";
+import { MoodMosaic } from "@/components/mindbridge/mood-mosaic";
 import { GuardianGate } from "@/components/mindbridge/guardian-gate";
 import { MindBridgeLayout } from "@/components/mindbridge/layout";
 import { useMindBridge } from "@/components/mindbridge/mindbridge-provider";
@@ -619,6 +620,8 @@ function CheckInPage() {
                     </strong>
                   </div>
                 </div>
+
+                <MoodMosaic checkIns={checkIns} />
 
                 {isReady && chartData.length >= 2 && (
                   <div className="recharts-box" aria-label="Mood and sleep trend chart">

@@ -4,6 +4,7 @@ import {
   Brain,
   ChevronRight,
   CircleHelp,
+  Compass,
   EyeOff,
   FlaskConical,
   Heart,
@@ -26,6 +27,7 @@ import { AmbientCosmosCanvas } from "./ambient-cosmos";
 import { ExhibitionDock } from "./exhibition-dock";
 import { useMindBridge } from "./mindbridge-provider";
 import { QuickVeil } from "./quick-veil";
+import { SiteGuideDialog } from "./site-guide-dialog";
 
 type MindBridgePage = "home" | "chat" | "check-in" | "pause" | "support" | "account" | "about";
 
@@ -56,6 +58,7 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
   const [isDark, setIsDark] = useState(false);
   const [veilOpen, setVeilOpen] = useState(false);
   const [exhibitOpen, setExhibitOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const lastEscRef = useRef<number>(0);
 
@@ -73,13 +76,25 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
       setIsDark(false);
       document.documentElement.classList.remove("dark");
     };
+    const openGuide = () => {
+      setGuideOpen(true);
+    };
     window.addEventListener("mindbridge:theme-reset", resetTheme);
-    return () => window.removeEventListener("mindbridge:theme-reset", resetTheme);
+    window.addEventListener("mindbridge:open-guide", openGuide);
+    return () => {
+      window.removeEventListener("mindbridge:theme-reset", resetTheme);
+      window.removeEventListener("mindbridge:open-guide", openGuide);
+    };
   }, []);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        if (guideOpen) {
+          setGuideOpen(false);
+          lastEscRef.current = 0;
+          return;
+        }
         const now = Date.now();
         if (now - lastEscRef.current < 480) {
           setVeilOpen((open) => !open);
@@ -100,7 +115,7 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [guideOpen]);
 
   useEffect(() => {
     const updateScroll = () => {
@@ -263,6 +278,18 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
               </button>
               <button
                 type="button"
+                className={`guide-toggle-btn glass-button${guideOpen ? " active" : ""}`}
+                onClick={() => setGuideOpen((v) => !v)}
+                aria-pressed={guideOpen}
+                aria-label="Open interactive MindBridge feature guide"
+                title="How to use MindBridge"
+              >
+                <Compass size={15} />
+                <span>Guide</span>
+              </button>
+
+              <button
+                type="button"
                 className={`exhibit-toggle-btn glass-button${exhibitOpen ? " active" : ""}`}
                 onClick={() => setExhibitOpen((v) => !v)}
                 aria-pressed={exhibitOpen}
@@ -341,6 +368,14 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
       </div>
 
       <QuickVeil open={veilOpen} onClose={() => setVeilOpen(false)} />
+      <SiteGuideDialog
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onActivateVeil={() => {
+          setGuideOpen(false);
+          setVeilOpen(true);
+        }}
+      />
       <ExhibitionDock
         open={exhibitOpen}
         activeRoute={active}

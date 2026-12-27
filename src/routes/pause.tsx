@@ -11,6 +11,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  ShieldAlert,
   Shuffle,
   Sparkles,
   Sun,
@@ -22,11 +23,12 @@ import {
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { MindBridgeLayout } from "@/components/mindbridge/layout";
 import { useMindBridge } from "@/components/mindbridge/mindbridge-provider";
+import { SosResetStudio } from "@/components/mindbridge/sos-reset-studio";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-type PauseTabId = "breathe" | "grounding" | "untangler" | "wins";
+type PauseTabId = "breathe" | "sos" | "grounding" | "untangler" | "wins";
 type PauseModeId = "gentle-4-6" | "box-4" | "calm-4-7-8" | "visual-anchor";
 
 interface PausePhase {
@@ -276,8 +278,8 @@ function PausePage() {
         </div>
         <h1 id="pause-page-title">A small pause can be enough.</h1>
         <p>
-          Pick one quiet tool below—guided breath or visual anchor, 5-4-3-2-1 grounding, Thought
-          Untangler, or your Small Wins Jar.
+          Pick one quiet tool below—breathing or visual anchor, 3-minute SOS reset, 5-4-3-2-1
+          grounding, Thought Untangler, or your Small Wins Jar.
         </p>
       </section>
 
@@ -285,6 +287,7 @@ function PausePage() {
         {(
           [
             { id: "breathe", label: "Breathing & Anchor", icon: Wind },
+            { id: "sos", label: "SOS Reset (3m)", icon: ShieldAlert },
             { id: "grounding", label: "5-4-3-2-1 Grounding", icon: Eye },
             { id: "untangler", label: "Thought Untangler", icon: Feather },
             { id: "wins", label: `Small Wins Jar (${smallWins.length})`, icon: Sun },
@@ -306,6 +309,20 @@ function PausePage() {
           );
         })}
       </div>
+
+      {activeTab === "sos" && (
+        <SosResetStudio
+          onReflectInChat={(seedPrompt) => {
+            void navigate({
+              to: "/chat",
+              search: { starter: seedPrompt },
+            });
+          }}
+          onGoCheckIn={() => {
+            void navigate({ to: "/check-in" });
+          }}
+        />
+      )}
 
       {activeTab === "breathe" && (
         <section className="pause-page-card glass-panel" aria-labelledby="pause-guide-title">

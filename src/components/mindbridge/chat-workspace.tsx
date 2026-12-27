@@ -9,6 +9,8 @@ import {
   LifeBuoy,
   LockKeyhole,
   MessageCircleHeart,
+  Mic,
+  MicOff,
   Plus,
   Send,
   Sparkles,
@@ -35,6 +37,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ChatThread, CompanionLanguage } from "@/lib/guest-data";
 import { assessTextSafety } from "@/lib/triage";
+import { useVoiceDictation } from "@/lib/use-voice-dictation";
 import { CrisisCard } from "./crisis-card";
 import { GuardianGate } from "./guardian-gate";
 import { useMindBridge } from "./mindbridge-provider";
@@ -100,6 +103,12 @@ export function ChatWorkspace({ threadId, initialStarter }: ChatWorkspaceProps) 
   const activeLanguage: CompanionLanguage = activeThread?.language ?? preferences.language;
   const includeMoodContext = activeThread?.includeMoodContext ?? true;
 
+  const { isListening, voiceNotice, toggleListening, stopListening } = useVoiceDictation(
+    draft,
+    setDraft,
+    "en-IN",
+  );
+
   const isStreamingThisThread = Boolean(
     chatStream?.isStreaming && (!activeThread || chatStream.threadId === activeThread.id),
   );
@@ -130,6 +139,7 @@ export function ChatWorkspace({ threadId, initialStarter }: ChatWorkspaceProps) 
     async (rawText: string) => {
       const trimmed = rawText.trim();
       if (!trimmed || chatStream?.isStreaming) return;
+      stopListening();
       setSavedFactBanner("");
       setDraft("");
       const createdOrUsed = await sendMessageToThread(activeThread?.id ?? null, trimmed);
@@ -137,7 +147,14 @@ export function ChatWorkspace({ threadId, initialStarter }: ChatWorkspaceProps) 
         await navigate({ to: "/chat/$threadId", params: { threadId: createdOrUsed.id } });
       }
     },
-    [activeThread?.id, chatStream?.isStreaming, navigate, sendMessageToThread, threadId],
+    [
+      activeThread?.id,
+      chatStream?.isStreaming,
+      navigate,
+      sendMessageToThread,
+      stopListening,
+      threadId,
+    ],
   );
 
   useEffect(() => {
@@ -715,18 +732,32 @@ export function ChatWorkspace({ threadId, initialStarter }: ChatWorkspaceProps) 
               aria-label="Message MindBridge"
             />
             <div className="chat-composer-footer">
-              <span className="chat-composer-hint">
-                Non-diagnostic reflection · Keeps recent 14 messages + approved memory
+              <span className="chat-composer-hint" aria-live="polite">
+                {voiceNotice || "Non-diagnostic reflection · Text or voice input supported"}
               </span>
-              {isStreamingThisThread ? (
-                <Button type="button" variant="outline" onClick={stopChatStream}>
-                  <Square size={14} /> Stop
-                </Button>
-              ) : (
-                <Button type="submit" disabled={!isReady || draft.trim().length === 0}>
-                  <Send size={14} /> Send
-                </Button>
-              )}
+              <div className="chat-composer-actions">
+                <button
+                  type="button"
+                  className={`voice-mic-btn glass-button${isListening ? " listening" : ""}`}
+                  onClick={toggleListening}
+                  disabled={!isReady || isStreamingThisThread}
+                  aria-pressed={isListening}
+                  aria-label={isListening ? "Stop voice dictation" : "Speak instead of typing"}
+                  title={isListening ? "Stop voice input" : "Speak in English or Hinglish"}
+                >
+                  {isListening ? <MicOff size={15} /> : <Mic size={15} />}
+                  <span>{isListening ? "Listening…" : "Speak"}</span>
+                </button>
+                {isStreamingThisThread ? (
+                  <Button type="button" variant="outline" onClick={stopChatStream}>
+                    <Square size={14} /> Stop
+                  </Button>
+                ) : (
+                  <Button type="submit" disabled={!isReady || draft.trim().length === 0}>
+                    <Send size={14} /> Send
+                  </Button>
+                )}
+              </div>
             </div>
           </form>
         </section>
