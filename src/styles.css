@@ -4884,15 +4884,19 @@
 }
 
 .about-cta-primary,
-.about-cta-secondary {
+.about-cta-secondary,
+.about-cta-secondary.glass-button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 9px 16px;
+  width: auto;
+  height: 40px;
+  padding: 0 18px;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 650;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .about-cta-primary {
