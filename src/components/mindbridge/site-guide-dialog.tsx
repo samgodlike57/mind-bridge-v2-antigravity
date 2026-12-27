@@ -207,8 +207,8 @@ export function SiteGuideDialog({ open, onClose, onActivateVeil }: SiteGuideDial
             </div>
             <strong>Verified India Helplines & Grounding</strong>
             <p>
-              Direct Tele-MANAS (14416), KIRAN (1800-599-0019), and iCall details — always free with
-              zero login required.
+              Direct Tele-MANAS (14416), CHILDLINE 1098, and Vandrevala Foundation details — always
+              free with zero login required.
             </p>
             <span className="guide-go">
               Open Support Hub <ArrowRight size={14} />

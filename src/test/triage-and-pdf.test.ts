@@ -99,3 +99,16 @@ describe("browser-generated doctor-ready PDF report", () => {
     expect(bytes.byteLength).toBeGreaterThan(2000);
   });
 });
+
+describe("voice transcription output sanitization", () => {
+  it("strips timestamp hallucinations and silence markers while keeping real speech", async () => {
+    const { cleanTranscribedText } = await import("@/lib/ai-companion.server");
+    expect(cleanTranscribedText("00:00")).toBe("");
+    expect(cleanTranscribedText("00:00 - 00:04")).toBe("");
+    expect(cleanTranscribedText("[NO_SPEECH]")).toBe("");
+    expect(cleanTranscribedText("(silence)")).toBe("");
+    expect(cleanTranscribedText('"Aaj exams ko lekar thoda stress hai."')).toBe(
+      "Aaj exams ko lekar thoda stress hai.",
+    );
+  });
+});

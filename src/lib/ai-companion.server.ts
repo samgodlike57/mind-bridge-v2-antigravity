@@ -474,8 +474,8 @@ export async function transcribeAudioWithGemini(
 
   const instruction =
     input.language === "hinglish"
-      ? "Transcribe what the person says in this audio note verbatim. They may speak English, Hindi, or mixed Hinglish (write Hindi words cleanly in natural Roman script + English words as spoken). Output ONLY the plain spoken transcript with normal punctuation—no quotes, no timestamps, no explanations. If there is only silence or background noise with no clear spoken words, output exactly: [NO_SPEECH]"
-      : "Transcribe what the person says in this audio note verbatim in clear natural text (if they mix English with occasional Hindi words, write Hinglish cleanly in Roman script). Output ONLY the plain spoken transcript with normal punctuation—no quotes, no timestamps, no explanations. If there is only silence or background noise with no clear spoken words, output exactly: [NO_SPEECH]";
+      ? "Listen to this audio note and transcribe what the speaker says. They may speak English, Hindi, or mixed Hinglish (write Hindi words cleanly in natural Roman script and English words as spoken). Output ONLY the plain spoken words with normal punctuation—no quotes, no timestamps, no commentary. If there are no clear spoken words (silence, breathing, or background noise only), output exactly: [NO_SPEECH]"
+      : "Listen to this audio note and transcribe what the speaker says in clear natural text (if they mix English with Hindi words, write Hinglish cleanly in Roman script). Output ONLY the plain spoken words with normal punctuation—no quotes, no timestamps, no commentary. If there are no clear spoken words (silence, breathing, or background noise only), output exactly: [NO_SPEECH]";
 
   let lastStatus = 502;
   for (const model of models) {
@@ -533,11 +533,7 @@ export async function transcribeAudioWithGemini(
         .join(" ")
         .trim();
 
-      if (!rawText || rawText.includes("[NO_SPEECH]")) {
-        return { ok: true, status: 200, transcript: "" };
-      }
-
-      const cleaned = rawText.replace(/^["'“”]+|["'“”]+$/g, "").trim();
+      const cleaned = cleanTranscribedText(rawText);
       return { ok: true, status: 200, transcript: cleaned };
     } catch {
       if (signal?.aborted) {
@@ -559,4 +555,22 @@ export async function transcribeAudioWithGemini(
     code: "UPSTREAM_FAILED",
     error: "Could not reach voice transcription right now. You can keep typing anytime.",
   };
+}
+
+export function cleanTranscribedText(rawText: string): string {
+  const cleaned = rawText.replace(/^["'“”]+|["'“”]+$/g, "").trim();
+  if (!cleaned) return "";
+  if (cleaned.includes("[NO_SPEECH]")) return "";
+  if (
+    /^[[(]?\s*(no[_\s]?speech|silence|blank audio|inaudible|no audio|background noise|music)\s*[\])]?\.?$/i.test(
+      cleaned,
+    )
+  ) {
+    return "";
+  }
+  // Reject timestamp-only or punctuation-only hallucinations such as "00:00" or "00:00 - 00:02".
+  if (!/\p{L}/u.test(cleaned)) {
+    return "";
+  }
+  return cleaned;
 }
