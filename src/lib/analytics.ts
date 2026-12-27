@@ -105,3 +105,19 @@ export function trackAnalyticsPageView(measurementId: string, rawPathname: strin
     send_to: measurementId,
   });
 }
+
+export function sanitizeVercelAnalyticsEvent<T extends { url: string }>(event: T): T {
+  try {
+    const parsed = new URL(event.url, "https://mindbridge-care.vercel.app");
+    const safe = sanitizeAnalyticsPath(parsed.pathname);
+    return {
+      ...event,
+      url: `${parsed.origin}${safe.path}`,
+    };
+  } catch {
+    return {
+      ...event,
+      url: sanitizeAnalyticsPath(event.url).path,
+    };
+  }
+}

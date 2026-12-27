@@ -5,6 +5,7 @@ import {
   getGaMeasurementId,
   isValidGaMeasurementId,
   sanitizeAnalyticsPath,
+  sanitizeVercelAnalyticsEvent,
   trackAnalyticsPageView,
 } from "@/lib/analytics";
 
@@ -83,5 +84,27 @@ describe("Privacy-preserving Google Analytics 4 helper", () => {
     render(<div data-testid="placeholder" />);
     expect(ensureGtagLoaded("")).toBe(false);
     expect(document.getElementById("mindbridge-ga4-gtag")).toBeNull();
+  });
+
+  it("scrubs dynamic chat IDs and query strings from Vercel Web Analytics events", () => {
+    expect(
+      sanitizeVercelAnalyticsEvent({
+        type: "pageview" as const,
+        url: "https://mindbridge-care.vercel.app/chat/secret-thread-42?mood=low#top",
+      }),
+    ).toEqual({
+      type: "pageview",
+      url: "https://mindbridge-care.vercel.app/chat/thread",
+    });
+
+    expect(
+      sanitizeVercelAnalyticsEvent({
+        type: "pageview" as const,
+        url: "https://mindbridge-care.vercel.app/about?ref=qr",
+      }),
+    ).toEqual({
+      type: "pageview",
+      url: "https://mindbridge-care.vercel.app/about",
+    });
   });
 });

@@ -1,6 +1,12 @@
 import { useRouterState } from "@tanstack/react-router";
+import { Analytics } from "@vercel/analytics/react";
 import { useEffect } from "react";
-import { ensureGtagLoaded, getGaMeasurementId, trackAnalyticsPageView } from "@/lib/analytics";
+import {
+  ensureGtagLoaded,
+  getGaMeasurementId,
+  sanitizeVercelAnalyticsEvent,
+  trackAnalyticsPageView,
+} from "@/lib/analytics";
 
 export function GoogleAnalytics({ measurementId }: { measurementId?: string | null }) {
   const activeId = getGaMeasurementId(measurementId);
@@ -15,4 +21,8 @@ export function GoogleAnalytics({ measurementId }: { measurementId?: string | nu
   }, [activeId, pathname]);
 
   return null;
+}
+
+export function VercelAnalytics() {
+  return <Analytics beforeSend={sanitizeVercelAnalyticsEvent} />;
 }

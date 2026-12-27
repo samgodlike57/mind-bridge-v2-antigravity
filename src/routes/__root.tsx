@@ -11,7 +11,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { GoogleAnalytics } from "../components/mindbridge/google-analytics";
+import { GoogleAnalytics, VercelAnalytics } from "../components/mindbridge/google-analytics";
 import { MindBridgeProvider } from "../components/mindbridge/mindbridge-provider";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -147,6 +147,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <MindBridgeProvider>
         <GoogleAnalytics />
+        <VercelAnalytics />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
       </MindBridgeProvider>

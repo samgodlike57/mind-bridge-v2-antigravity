@@ -41,8 +41,8 @@ flowchart LR
 | **Styling & Design System**   | Tailwind CSS v4, custom CSS tokens (`Sage Mist`, `Still Water`, `Warm Oat`), frosted glass UI, Lucide Icons                        |
 | **Interactive Data & Charts** | Recharts (`ComposedChart` mood & sleep trends), Web Audio API (gentle pause chimes), custom zero-dependency PDF 1.4 byte generator |
 | **Backend & Database**        | TanStack Start server handlers (`/api/chat`, `/api/account/delete`), Supabase Auth & PostgreSQL (Row-Level Security)               |
-| **AI Companion Layer**        | `@lovable.dev/ai-gateway` via server-only SSE streaming + bilingual English/Hinglish deterministic fallback                        |
-| **Build & Testing**           | Vite 8, Nitro (`cloudflare-module` preset), Vitest, Testing Library, ESLint, Prettier                                              |
+| **AI Companion Layer**        | Live Google Gemini SSE streaming (`gemini-3.5-flash-lite` primary, Groq/OpenAI/Gateway fallbacks) + bilingual structured companion |
+| **Build, Analytics & Testing**| Vite 8, Nitro (Vercel serverless), `@vercel/analytics` + GA4 (`G-DLYCNFY8X9`), Vitest, Testing Library, ESLint, Prettier           |
 
 ---
 
@@ -172,34 +172,34 @@ Open the local URL printed in your terminal (typically `http://localhost:3000` o
 
 ## 7. Quality Verification & Build Scripts
 
-| Command            | Action                                                               |
-| :----------------- | :------------------------------------------------------------------- |
-| `npm run dev`      | Starts local Vite + TanStack Start dev server                        |
-| `npm run test`     | Executes Vitest unit & component test suite (`src/test/`)            |
-| `npm run build`    | Compiles production bundle & Nitro Cloudflare output into `.output/` |
-| `npx tsc --noEmit` | Runs strict TypeScript compiler checks across the codebase           |
-| `npm run preview`  | Previews the compiled production bundle locally                      |
+| Command            | Action                                                                   |
+| :----------------- | :----------------------------------------------------------------------- |
+| `npm run dev`      | Starts local Vite + TanStack Start dev server                            |
+| `npm run test`     | Executes Vitest unit & component test suite (`src/test/`)                |
+| `npm run build`    | Compiles production client + Nitro serverless build for Vercel/Node      |
+| `npx tsc --noEmit` | Runs strict TypeScript compiler checks across the codebase               |
+| `npm run preview`  | Previews the compiled production bundle locally                          |
 
 ### Verified Engineering Checks
 
-- **Automated Tests (`vitest run`):** 5 test suites / 19 tests covering browser guest storage & Panic Wipe (`guest-data.test.ts`), safety triage & multi-page PDF byte output (`triage-and-pdf.test.ts`), under-18 guardian verification (`guardian-gate.test.tsx`), privacy-safe GA4 analytics (`analytics.test.tsx`), and core routing/safety exports (`app-routing.test.tsx`).
+- **Automated Tests (`vitest run`):** 5 test suites / 21 tests covering browser guest storage & Panic Wipe (`guest-data.test.ts`), safety triage & multi-page PDF byte output (`triage-and-pdf.test.ts`), under-18 guardian verification (`guardian-gate.test.tsx`), privacy-safe GA4 + Vercel Web Analytics (`analytics.test.tsx`), and core routing/safety exports (`app-routing.test.tsx`).
 - **Type Safety:** Strict TypeScript (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`).
-- **Production Bundle:** Clean client + Nitro SSR build targeting `.output/public` and `.output/server/wrangler.json`.
+- **Production Bundle:** Clean client + Nitro serverless build targeting `.vercel/output/` on Vercel.
 
 ---
 
-## 8. Hosting & Deployment
+## 8. Hosting & Analytics (Vercel Production Setup)
 
-MindBridge compiles via Vite 8 + Nitro (`cloudflare-module` preset in `vite.config.ts`) into `.output/`:
+MindBridge is deployed live at **[mindbridge-care.vercel.app](https://mindbridge-care.vercel.app)** directly from GitHub (`samgodlike57/mind-bridge-v2-antigravity`):
 
-1. **Cloudflare Workers (Native Build Target — Recommended for Direct GitHub Hosting):**
-   - Import this repository in **Cloudflare Dashboard → Workers & Pages**.
-   - Build command: `npm run build` and Deploy command: `npx wrangler deploy` (reads `.wrangler/deploy/config.json` automatically).
-   - Add Supabase env vars, `VITE_GA_MEASUREMENT_ID` (for live visitor stats in the Google Analytics app), and optional `LOVABLE_API_KEY` / `SUPABASE_SERVICE_ROLE_KEY`.
-2. **Lovable Publish (No-Code Cloud Workflow):**
-   - Connect the repository in **Lovable** and click **Publish** to deploy with managed SSL and `LOVABLE_API_KEY`.
-3. **Google Cloud (Cloud Run / Starter Tier):**
-   - Supported by publishing via Google Cloud Run or Firebase + Firestore if hosting inside a GCP project.
+1. **Vercel Hosting (Auto-Deploy on Push):**
+   - Import this repository in **Vercel → Add New… → Project** (`Framework Preset: TanStack Start` / Nitro auto-detected).
+   - Set **Environment Variables** in Vercel:
+     - `GEMINI_API_KEY` — Server-side Google AI Studio key (`gemini-3.5-flash-lite` primary) for real-time therapy-session SSE streaming.
+     - `VITE_GA_MEASUREMENT_ID` — GA4 stream ID (`G-DLYCNFY8X9`) for the Google Analytics app & Realtime dashboard.
+2. **Hassle-Free Long-Term Analytics (Zero Cookies + Mobile App):**
+   - **Vercel Web Analytics (`@vercel/analytics/react`):** Built straight into the app with URL path scrubbing—enable in 1 click under **Vercel Project → Analytics** to view page views, visitors, referrers, and devices with zero ad-blocker drop-off.
+   - **Google Analytics 4 (`G-DLYCNFY8X9`):** Runs alongside Vercel Analytics with anonymized route paths (`/chat/thread`) so you can also monitor live Realtime exhibition visitors on your phone.
 
 ---
 
