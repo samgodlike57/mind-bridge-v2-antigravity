@@ -3,7 +3,7 @@ import {
   ArrowRight,
   Award,
   Brain,
-  Code2,
+  Compass,
   GraduationCap,
   HeartHandshake,
   Lightbulb,
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/about")({
       {
         property: "og:description",
         content:
-          "Built by Samraat Yadav and Atharv Singh Sengar with mentor guidance at St. Mary’s Orthodox School.",
+          "Founded by Samraat Yadav and ideated with Atharv Singh Sengar with mentor guidance at St. Mary’s Orthodox School.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -83,38 +83,42 @@ function AboutPage() {
             <span /> ST. MARY’S ORTHODOX SCHOOL
           </span>
           <span className="about-cohort-pill">
-            <School size={13} /> Class XI Student Innovation
+            <School size={13} /> Class XI Student Initiative
           </span>
         </div>
 
-        <h1 id="about-title">Crafted with empathy, code, and calm intention.</h1>
+        <h1 id="about-title">Crafted with empathy, care, and calm intention.</h1>
         <p className="about-hero-copy">
           MindBridge began with a straightforward observation among students: asking for mental
-          space shouldn’t feel clinical, cold, or exposed. Together, we engineered a soothing,
-          privacy-first sanctuary that blends perceptual color theory, bilingual reflection, and
-          evidence-informed coping tools.
+          space shouldn’t feel clinical, cold, or exposed. Together, we built a soothing,
+          privacy-first sanctuary where anyone can pause, express themselves freely in English or
+          Hinglish, and find steady emotional clarity.
         </p>
 
         <div className="about-pillars-grid">
           <div className="about-pillar glass-inset">
             <LockKeyhole size={16} />
             <div>
-              <strong>Browser-Only Privacy</strong>
-              <span>Zero forced accounts, Esc×2 quick veil &amp; on-device PDFs.</span>
+              <strong>Private by Default</strong>
+              <span>
+                No forced sign-ups, instant Esc×2 privacy cover, and notes that stay yours.
+              </span>
             </div>
           </div>
           <div className="about-pillar glass-inset">
             <Brain size={16} />
             <div>
-              <strong>Therapeutic Structure</strong>
-              <span>CBT/DBT/ACT-inspired reflection in English &amp; Hinglish.</span>
+              <strong>Guided Reflection</strong>
+              <span>Thoughtful therapy-style support and grounding in English &amp; Hinglish.</span>
             </div>
           </div>
           <div className="about-pillar glass-inset">
             <Sparkles size={16} />
             <div>
-              <strong>Calming Craftsmanship</strong>
-              <span>Frosted glass optics, low-arousal palettes &amp; tactile motion.</span>
+              <strong>Calming Atmosphere</strong>
+              <span>
+                Soft color-theory themes, gentle breathing visuals, and zero visual noise.
+              </span>
             </div>
           </div>
         </div>
@@ -124,7 +128,7 @@ function AboutPage() {
         <div className="about-section-header">
           <div>
             <div className="card-kicker">THE MAKERS BEHIND MINDBRIDGE</div>
-            <h2 id="founders-heading">Student Creators &amp; Founding Team</h2>
+            <h2 id="founders-heading">Founding Student Creators</h2>
           </div>
           <span className="about-subtle-tag">Move cursor over cards for depth</span>
         </div>
@@ -142,21 +146,21 @@ function AboutPage() {
               </div>
               <div>
                 <span className="creator-role-pill">
-                  <Code2 size={12} /> Lead Developer, Coder &amp; Maker
+                  <Compass size={12} /> Founder &amp; Builder
                 </span>
                 <h3>Samraat Yadav</h3>
               </div>
             </div>
             <p className="creator-bio">
-              Architected, coded, and engineered the MindBridge platform end to end—translating the
-              emotional wellness vision into a fast TanStack Start + React 19 application with
-              custom glassmorphism, interactive 3D resonance visuals, privacy-scrubbed analytics,
-              on-device PDF generation, and bilingual companion infrastructure.
+              Founder and builder behind MindBridge—turning an honest student wellness vision into a
+              calm, interactive sanctuary. Focused on crafting a comforting experience where young
+              people and everyday visitors can check in without pressure, breathe through heavy
+              moments, and organize their thoughts safely.
             </p>
             <div className="creator-tags">
-              <span>Full-Stack Architecture</span>
-              <span>Interactive Glass UI</span>
-              <span>AI Companion &amp; PDF Engine</span>
+              <span>Founder &amp; Builder</span>
+              <span>Experience &amp; Vision</span>
+              <span>Student Wellness Initiative</span>
             </div>
           </article>
 
@@ -172,21 +176,21 @@ function AboutPage() {
               </div>
               <div>
                 <span className="creator-role-pill">
-                  <Lightbulb size={12} /> Ideator &amp; Co-Founder
+                  <Lightbulb size={12} /> Ideator &amp; Suggester
                 </span>
                 <h3>Atharv Singh Sengar</h3>
               </div>
             </div>
             <p className="creator-bio">
-              Originator of the core MindBridge concept and student-focused direction—identifying
-              why young people hesitate to open traditional wellness apps and shaping key ideas like
-              Hinglish accessibility, low-pressure mood pulses, distraction-free breathing pauses,
-              and thoughtful peer-ready design.
+              Ideator and suggester who helped spark MindBridge’s student-centered direction—sharing
+              ideas around why young people avoid cold clinical apps and suggesting practical
+              touches like relatable Hinglish conversations, quick 10-second mood checks, and quiet
+              calming pauses.
             </p>
             <div className="creator-tags">
-              <span>Core Concept &amp; Ideation</span>
-              <span>Student Empathy UX</span>
-              <span>Co-Founder</span>
+              <span>Ideator &amp; Suggester</span>
+              <span>Student Perspective</span>
+              <span>Concept Collaborator</span>
             </div>
           </article>
         </div>
@@ -195,48 +199,52 @@ function AboutPage() {
       <section className="about-section" aria-labelledby="mentors-heading">
         <div className="about-section-header">
           <div>
-            <div className="card-kicker">INSTITUTIONAL SUPPORT &amp; MENTORSHIP</div>
+            <div className="card-kicker">INSTITUTIONAL PATRONAGE &amp; FACULTY GUIDANCE</div>
             <h2 id="mentors-heading">St. Mary’s Orthodox School · Leadership &amp; Mentors</h2>
           </div>
           <span className="about-subtle-tag">
-            <Award size={13} /> Student Innovation &amp; Mentorship
+            <Award size={13} /> Guiding Leadership &amp; Mentorship
           </span>
         </div>
 
-        <div className="mentors-grid">
-          <article
-            ref={principalTilt.cardRef}
-            onMouseMove={principalTilt.handleMove}
-            onMouseLeave={principalTilt.handleLeave}
-            className="mentor-card glass-panel interactive-tilt"
-          >
-            <div className="mentor-badge-row">
-              <div className="mentor-avatar" aria-hidden="true">
-                AS
-              </div>
-              <div>
-                <span className="mentor-role-kicker">PRINCIPAL &amp; INSTITUTIONAL PATRON</span>
-                <h3>Dr. Anupma Srivastava</h3>
-              </div>
+        <article
+          ref={principalTilt.cardRef}
+          onMouseMove={principalTilt.handleMove}
+          onMouseLeave={principalTilt.handleLeave}
+          className="mentor-card mentor-card-featured glass-panel interactive-tilt"
+        >
+          <div className="mentor-badge-row">
+            <div className="mentor-avatar mentor-avatar-lg" aria-hidden="true">
+              AS
             </div>
-            <p>
-              As Head of St. Mary’s Orthodox School, she fostered a culture that encourages students
-              to apply technology toward compassion and everyday wellbeing—giving young builders the
-              freedom, resources, and exhibition stage to turn MindBridge from an idea into reality.
-            </p>
-            <div className="mentor-footer-label">
-              <School size={13} /> St. Mary’s Orthodox School
+            <div>
+              <span className="mentor-role-kicker">PRINCIPAL &amp; INSTITUTIONAL PATRON</span>
+              <h3>Dr. Anupma Srivastava</h3>
+              <span className="mentor-sub-org">
+                Head of Institution · St. Mary’s Orthodox School
+              </span>
             </div>
-          </article>
+          </div>
+          <p>
+            Esteemed Principal and Patron-in-Chief whose leadership, encouragement, and belief in
+            purpose-driven student innovation made MindBridge possible. By nurturing a campus
+            culture where compassion meets creativity, she gave young creators the confidence,
+            support, and exhibition platform to bring a meaningful wellness vision into the world.
+          </p>
+          <div className="mentor-footer-label">
+            <School size={14} /> St. Mary’s Orthodox School · Patronage &amp; Vision Support
+          </div>
+        </article>
 
+        <div className="mentors-subgrid">
           <article
             ref={alokTilt.cardRef}
             onMouseMove={alokTilt.handleMove}
             onMouseLeave={alokTilt.handleLeave}
-            className="mentor-card glass-panel interactive-tilt"
+            className="mentor-card mentor-card-spacious glass-panel interactive-tilt"
           >
             <div className="mentor-badge-row">
-              <div className="mentor-avatar" aria-hidden="true">
+              <div className="mentor-avatar mentor-avatar-md" aria-hidden="true">
                 AC
               </div>
               <div>
@@ -245,12 +253,12 @@ function AboutPage() {
               </div>
             </div>
             <p>
-              Guided the project with clear academic perspective and disciplined standards—helping
-              ensure MindBridge communicates mental-health boundaries responsibly while staying
-              approachable, structured, and genuinely helpful for student users.
+              Guided MindBridge with thoughtful academic direction, clear standards, and steady
+              mentorship—helping ensure the platform communicates emotional boundaries responsibly
+              while staying warm, structured, and genuinely supportive for students.
             </p>
             <div className="mentor-footer-label">
-              <GraduationCap size={13} /> Faculty Mentor
+              <GraduationCap size={14} /> Faculty Mentor · St. Mary’s Orthodox School
             </div>
           </article>
 
@@ -258,24 +266,24 @@ function AboutPage() {
             ref={sakshamTilt.cardRef}
             onMouseMove={sakshamTilt.handleMove}
             onMouseLeave={sakshamTilt.handleLeave}
-            className="mentor-card glass-panel interactive-tilt"
+            className="mentor-card mentor-card-spacious glass-panel interactive-tilt"
           >
             <div className="mentor-badge-row">
-              <div className="mentor-avatar" aria-hidden="true">
+              <div className="mentor-avatar mentor-avatar-md" aria-hidden="true">
                 SS
               </div>
               <div>
-                <span className="mentor-role-kicker">MENTOR TEACHER · TECHNICAL GUIDANCE</span>
+                <span className="mentor-role-kicker">MENTOR TEACHER · GUIDANCE &amp; REVIEW</span>
                 <h3>Saksham Shakya</h3>
               </div>
             </div>
             <p>
-              Supported the hands-on build process with practical engineering feedback, creative
-              problem-solving, and steady encouragement—helping sharpen MindBridge’s interactive
-              flows, user experience, and exhibition readiness.
+              Supported MindBridge throughout its journey with practical guidance, thoughtful
+              review, and constant encouragement—helping refine the experience, polish every user
+              flow, and prepare the project for showcase and exhibition.
             </p>
             <div className="mentor-footer-label">
-              <HeartHandshake size={13} /> Project Guidance · Faculty
+              <HeartHandshake size={14} /> Faculty Mentor · St. Mary’s Orthodox School
             </div>
           </article>
         </div>
