@@ -4932,6 +4932,9 @@
 
 /* Topbar Guide Pill & Home Quick Links */
 .guide-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: auto;
   padding: 0 12px;
   gap: 6px;
@@ -5148,6 +5151,9 @@
 }
 
 .voice-mic-btn.glass-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: auto;
   height: 36px;
   padding: 0 12px;
@@ -5667,12 +5673,33 @@
 }
 
 @media (max-width: 560px) {
-  .guide-toggle-btn {
-    width: 39px;
+  .topbar {
+    padding-left: 12px;
+    padding-right: 12px;
+    gap: 8px;
+  }
+
+  .brand-wordmark {
+    font-size: 16px;
+  }
+
+  .topbar-actions {
+    gap: 4px;
+  }
+
+  .topbar-actions .glass-button,
+  .topbar-actions .palette-cycle-btn,
+  .topbar-actions .guide-toggle-btn,
+  .topbar-actions .exhibit-toggle-btn {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
     padding: 0;
   }
 
-  .guide-toggle-btn span {
+  .guide-toggle-btn span,
+  .exhibit-toggle-btn span,
+  .palette-cycle-btn span {
     display: none;
   }
 

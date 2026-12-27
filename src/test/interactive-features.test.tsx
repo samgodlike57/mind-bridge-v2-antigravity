@@ -114,4 +114,36 @@ describe("Interactive wellbeing features", () => {
     expect(screen.getByTestId("listening").textContent).toBe("false");
     expect(screen.getByTestId("notice").textContent).toContain("Chrome, Edge, or Android");
   });
+
+  it("preserves microphone permission error notice when onend immediately follows onerror", () => {
+    class MockSpeechRecognition {
+      lang = "";
+      continuous = false;
+      interimResults = false;
+      onresult: ((e: unknown) => void) | null = null;
+      onerror: ((e: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        this.onerror?.({ error: "not-allowed" });
+        this.onend?.();
+      }
+      stop() {}
+      abort() {}
+    }
+
+    (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition =
+      MockSpeechRecognition;
+
+    try {
+      render(<VoiceHarness />);
+      expect(screen.getByTestId("supported").textContent).toBe("true");
+      fireEvent.click(screen.getByRole("button", { name: "Mic" }));
+      expect(screen.getByTestId("listening").textContent).toBe("false");
+      expect(screen.getByTestId("notice").textContent).toContain(
+        "Microphone permission was blocked",
+      );
+    } finally {
+      delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
+    }
+  });
 });

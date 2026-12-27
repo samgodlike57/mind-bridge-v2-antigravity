@@ -48,6 +48,7 @@ export function useVoiceDictation(
 
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const baseTextRef = useRef("");
+  const errorNoticeRef = useRef(false);
   const onChangeRef = useRef(onTextChange);
   onChangeRef.current = onTextChange;
 
@@ -75,6 +76,7 @@ export function useVoiceDictation(
 
   const toggleListening = useCallback(() => {
     if (isListening) {
+      errorNoticeRef.current = false;
       stopListening();
       setNotice("");
       return;
@@ -91,10 +93,11 @@ export function useVoiceDictation(
       recognition.lang = lang;
       recognition.continuous = true;
       recognition.interimResults = true;
+      errorNoticeRef.current = false;
 
       const seed = currentText.trimEnd();
       baseTextRef.current = seed;
-      setNotice("Listening… speak naturally (tap Mic again to pause).");
+      setNotice("Listening… speak naturally (tap Speak again to pause).");
       setIsListening(true);
 
       recognition.onresult = (event: SpeechRecognitionEventLike) => {
@@ -114,8 +117,13 @@ export function useVoiceDictation(
 
       recognition.onerror = (event: { readonly error: string }) => {
         if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          errorNoticeRef.current = true;
           setNotice("Microphone permission was blocked. Allow mic access in browser settings.");
+        } else if (event.error === "audio-capture") {
+          errorNoticeRef.current = true;
+          setNotice("No microphone detected on this device — you can keep typing anytime.");
         } else if (event.error !== "aborted" && event.error !== "no-speech") {
+          errorNoticeRef.current = true;
           setNotice("Voice dictation paused — you can keep typing anytime.");
         }
         recognitionRef.current = null;
@@ -125,7 +133,9 @@ export function useVoiceDictation(
       recognition.onend = () => {
         recognitionRef.current = null;
         setIsListening(false);
-        setNotice("");
+        if (!errorNoticeRef.current) {
+          setNotice("");
+        }
       };
 
       recognitionRef.current = recognition;
