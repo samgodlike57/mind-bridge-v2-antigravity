@@ -15,6 +15,7 @@ import {
   Palette,
   Presentation,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   UserCheck,
@@ -41,6 +42,14 @@ const navigation = [
   { id: "about", to: "/about", label: "About & creators", icon: Sparkles },
 ] as const;
 
+const MOBILE_BOTTOM_TABS = [
+  { id: "home", to: "/", label: "Home", icon: Brain },
+  { id: "chat", to: "/chat", label: "Reflect", icon: MessageCircleHeart },
+  { id: "check-in", to: "/check-in", label: "Check-In", icon: Heart },
+  { id: "pause", to: "/pause", label: "Pause", icon: Wind },
+  { id: "support", to: "/support", label: "Support", icon: LifeBuoy },
+] as const;
+
 const PALETTE_ORDER: readonly { id: CalmingPalette; label: string }[] = [
   { id: "sage", label: "Sage Mist" },
   { id: "ocean", label: "Still Water" },
@@ -59,8 +68,13 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
   const [veilOpen, setVeilOpen] = useState(false);
   const [exhibitOpen, setExhibitOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const lastEscRef = useRef<number>(0);
+
+  useEffect(() => {
+    setMobileToolsOpen(false);
+  }, [active]);
 
   useEffect(() => {
     let savedTheme = false;
@@ -77,6 +91,7 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
       document.documentElement.classList.remove("dark");
     };
     const openGuide = () => {
+      setMobileToolsOpen(false);
       setGuideOpen(true);
     };
     window.addEventListener("mindbridge:theme-reset", resetTheme);
@@ -90,6 +105,11 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        if (mobileToolsOpen) {
+          setMobileToolsOpen(false);
+          lastEscRef.current = 0;
+          return;
+        }
         if (guideOpen) {
           setGuideOpen(false);
           lastEscRef.current = 0;
@@ -115,7 +135,7 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [guideOpen]);
+  }, [guideOpen, mobileToolsOpen]);
 
   useEffect(() => {
     const updateScroll = () => {
@@ -268,7 +288,7 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
             <div className="topbar-actions">
               <button
                 type="button"
-                className="palette-cycle-btn glass-button"
+                className="palette-cycle-btn desktop-only-topbar glass-button"
                 onClick={cyclePalette}
                 aria-label={`Change calming palette (currently ${currentPaletteLabel})`}
                 title={`Palette: ${currentPaletteLabel} (click to switch)`}
@@ -279,7 +299,10 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
               <button
                 type="button"
                 className={`guide-toggle-btn glass-button${guideOpen ? " active" : ""}`}
-                onClick={() => setGuideOpen((v) => !v)}
+                onClick={() => {
+                  setMobileToolsOpen(false);
+                  setGuideOpen((v) => !v);
+                }}
                 aria-pressed={guideOpen}
                 aria-label="Open interactive MindBridge feature guide"
                 title="How to use MindBridge"
@@ -290,7 +313,7 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
 
               <button
                 type="button"
-                className={`exhibit-toggle-btn glass-button${exhibitOpen ? " active" : ""}`}
+                className={`exhibit-toggle-btn desktop-only-topbar glass-button${exhibitOpen ? " active" : ""}`}
                 onClick={() => setExhibitOpen((v) => !v)}
                 aria-pressed={exhibitOpen}
                 aria-label="Toggle Exhibition booth mode (Shift + E)"
@@ -301,15 +324,19 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
               </button>
               <button
                 type="button"
-                className="glass-button"
-                onClick={() => setVeilOpen(true)}
+                className="veil-toggle-btn glass-button"
+                onClick={() => {
+                  setMobileToolsOpen(false);
+                  setVeilOpen(true);
+                }}
                 aria-label="Quick hide screen under study cover (or press Escape twice)"
                 title="Quick hide (Esc × 2)"
               >
                 <EyeOff size={16} />
+                <span className="mobile-btn-label">Hide</span>
               </button>
               <button
-                className="theme-toggle glass-button"
+                className="theme-toggle desktop-only-topbar glass-button"
                 type="button"
                 aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
                 aria-pressed={isDark}
@@ -318,27 +345,125 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
                 {isDark ? <Sun size={17} /> : <Moon size={17} />}
               </button>
               <Link
-                className="top-help-link"
+                className="top-help-link desktop-only-topbar"
                 to="/support"
                 aria-label="Need help? Open support contacts"
               >
                 <CircleHelp size={17} />
                 <span>Need help?</span>
               </Link>
+              <button
+                type="button"
+                className={`mobile-more-btn glass-button${mobileToolsOpen ? " active" : ""}`}
+                onClick={() => setMobileToolsOpen((v) => !v)}
+                aria-expanded={mobileToolsOpen}
+                aria-label={
+                  mobileToolsOpen ? "Close tools and pages menu" : "Open tools and pages menu"
+                }
+              >
+                {mobileToolsOpen ? <X size={15} /> : <SlidersHorizontal size={15} />}
+                <span>{mobileToolsOpen ? "Close" : "More"}</span>
+              </button>
             </div>
           </header>
+
+          {mobileToolsOpen && (
+            <section
+              className="mobile-tools-drawer glass-panel"
+              aria-label="Quick settings and extra pages"
+            >
+              <div className="mobile-tools-grid">
+                <button
+                  type="button"
+                  className="mobile-tool-tile glass-inset"
+                  onClick={cyclePalette}
+                >
+                  <Palette size={16} />
+                  <div>
+                    <strong>Color palette</strong>
+                    <span>{currentPaletteLabel} · Tap to switch</span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  className="mobile-tool-tile glass-inset"
+                  onClick={toggleTheme}
+                >
+                  {isDark ? <Sun size={16} /> : <Moon size={16} />}
+                  <div>
+                    <strong>{isDark ? "Light mode" : "Dark mode"}</strong>
+                    <span>Switch brightness</span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  className={`mobile-tool-tile glass-inset${demoMode ? " active" : ""}`}
+                  onClick={() => toggleDemoMode()}
+                >
+                  <FlaskConical size={16} />
+                  <div>
+                    <strong>Sample data</strong>
+                    <span>{demoMode ? "On · Tap to clear" : "Off · Try demo charts"}</span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  className={`mobile-tool-tile glass-inset${exhibitOpen ? " active" : ""}`}
+                  onClick={() => {
+                    setMobileToolsOpen(false);
+                    setExhibitOpen((v) => !v);
+                  }}
+                >
+                  <Presentation size={16} />
+                  <div>
+                    <strong>Exhibit tour</strong>
+                    <span>Auto-cycle pages</span>
+                  </div>
+                </button>
+              </div>
+              <div className="mobile-drawer-links">
+                <Link
+                  to="/about"
+                  className={`mobile-drawer-link glass-inset${active === "about" ? " active" : ""}`}
+                  onClick={() => setMobileToolsOpen(false)}
+                >
+                  <Sparkles size={15} />
+                  <span>About &amp; Creators</span>
+                  <ChevronRight size={14} />
+                </Link>
+                <Link
+                  to="/account"
+                  className={`mobile-drawer-link glass-inset${active === "account" ? " active" : ""}`}
+                  onClick={() => setMobileToolsOpen(false)}
+                >
+                  <UserCheck size={15} />
+                  <span>Account &amp; Privacy</span>
+                  <ChevronRight size={14} />
+                </Link>
+                <Link
+                  to="/support"
+                  className={`mobile-drawer-link glass-inset${active === "support" ? " active" : ""}`}
+                  onClick={() => setMobileToolsOpen(false)}
+                >
+                  <LifeBuoy size={15} />
+                  <span>24×7 Support Helplines</span>
+                  <ChevronRight size={14} />
+                </Link>
+              </div>
+            </section>
+          )}
 
           {demoMode && (
             <div className="demo-banner glass-inset" role="status">
               <div className="demo-banner-copy">
                 <FlaskConical size={16} />
                 <span>
-                  <strong>Sample data preview active:</strong> viewing synthetic 14-day entries.
-                  Your own check-ins and chats remain untouched.
+                  <strong>Sample preview ON:</strong> viewing synthetic 14-day entries. Personal
+                  data stays separate.
                 </span>
               </div>
               <button type="button" className="demo-exit-btn" onClick={() => toggleDemoMode(false)}>
-                <X size={14} /> Exit preview
+                <X size={14} /> Exit
               </button>
             </div>
           )}
@@ -366,6 +491,24 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
           </footer>
         </main>
       </div>
+
+      <nav className="mobile-bottom-nav glass-panel" aria-label="Primary mobile navigation">
+        {MOBILE_BOTTOM_TABS.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = active === tab.id;
+          return (
+            <Link
+              key={tab.id}
+              to={tab.to}
+              className={`mobile-bottom-tab${isActive ? " active" : ""}`}
+              aria-current={isActive ? "page" : undefined}
+            >
+              <Icon size={18} strokeWidth={1.9} />
+              <span>{tab.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
 
       <QuickVeil open={veilOpen} onClose={() => setVeilOpen(false)} />
       <SiteGuideDialog

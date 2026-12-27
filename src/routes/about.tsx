@@ -130,7 +130,7 @@ function AboutPage() {
             <div className="card-kicker">THE MAKERS BEHIND MINDBRIDGE</div>
             <h2 id="founders-heading">Founding Student Creators</h2>
           </div>
-          <span className="about-subtle-tag">Move cursor over cards for depth</span>
+          <span className="about-subtle-tag">St. Mary’s Student Wellness Initiative</span>
         </div>
 
         <div className="creators-grid">

@@ -25,11 +25,11 @@ import { Input } from "@/components/ui/input";
 import { summarizeCheckInPatterns } from "@/lib/triage";
 
 const MOODS = [
-  { value: 1, label: "Very low", face: "😔" },
+  { value: 1, label: "Heavy", face: "😔" },
   { value: 2, label: "Low", face: "😟" },
   { value: 3, label: "Okay", face: "😐" },
   { value: 4, label: "Good", face: "🙂" },
-  { value: 5, label: "Very good", face: "😊" },
+  { value: 5, label: "Bright", face: "😊" },
 ] as const;
 
 const HOME_PROMPTS = [
@@ -182,7 +182,7 @@ function HomePage() {
                 <Input
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="What’s weighing on you right now? (English or Hinglish)…"
+                  placeholder="What’s on your mind? (EN or Hinglish)…"
                   aria-label="Start a reflection conversation"
                   maxLength={400}
                 />
@@ -205,8 +205,15 @@ function HomePage() {
             </form>
 
             <div className="welcome-detail">
-              <LockKeyhole size={15} /> Browser-only by default · Press <code>Esc</code> twice
-              anytime for a study veil · <code>Shift+E</code> for booth mode
+              <LockKeyhole size={14} />
+              <span>
+                Browser-only by default · Tap <strong>Hide</strong> or press <code>Esc×2</code>{" "}
+                anytime to veil
+                <span className="desktop-only-inline">
+                  {" "}
+                  · <code>Shift+E</code> booth tour
+                </span>
+              </span>
             </div>
           </div>
 
@@ -287,7 +294,7 @@ function HomePage() {
             <Input
               value={winInput}
               onChange={(e) => setWinInput(e.target.value)}
-              placeholder="e.g., Took a walk, finished 1 page, drank water"
+              placeholder="e.g., Took a walk, drank water"
               maxLength={180}
             />
             <Button type="submit" variant="outline" size="sm" disabled={!winInput.trim()}>

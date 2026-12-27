@@ -286,11 +286,11 @@ function PausePage() {
       <div className="studio-tab-bar glass-panel" role="tablist" aria-label="Pause studio tools">
         {(
           [
-            { id: "breathe", label: "Breathing & Anchor", icon: Wind },
+            { id: "breathe", label: "Breathing", icon: Wind },
             { id: "sos", label: "SOS Reset (3m)", icon: ShieldAlert },
-            { id: "grounding", label: "5-4-3-2-1 Grounding", icon: Eye },
-            { id: "untangler", label: "Thought Untangler", icon: Feather },
-            { id: "wins", label: `Small Wins Jar (${smallWins.length})`, icon: Sun },
+            { id: "grounding", label: "5-4-3-2-1 Sense", icon: Eye },
+            { id: "untangler", label: "Untangler", icon: Feather },
+            { id: "wins", label: `Small Wins (${smallWins.length})`, icon: Sun },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;

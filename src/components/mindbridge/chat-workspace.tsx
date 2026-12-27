@@ -273,7 +273,7 @@ export function ChatWorkspace({ threadId, initialStarter }: ChatWorkspaceProps) 
             {threads.length === 0 ? (
               <div className="chat-thread-empty glass-inset">
                 <MessageCircleHeart size={18} />
-                <p>Start typing on the right to open your first conversation thread.</p>
+                <p>Type a message or tap Speak to open your first reflection thread.</p>
               </div>
             ) : (
               threads.map((thread) => {
