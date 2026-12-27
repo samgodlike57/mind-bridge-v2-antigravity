@@ -187,30 +187,50 @@ async function streamGeminiSse(
   onDelta: (text: string) => void,
   signal?: AbortSignal,
 ): Promise<boolean> {
-  const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+  const customModel = readServerEnv("GEMINI_MODEL");
+  const models = [
+    ...(customModel ? [customModel] : []),
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-helium",
+  ];
   let res: Response | null = null;
   let lastStatus = 0;
 
+  const formattedContents = messages
+    .map((m) => ({
+      role: m.role === "assistant" ? ("model" as const) : ("user" as const),
+      parts: [{ text: m.content.slice(0, 4000) }],
+    }))
+    .filter((entry) => (entry.parts[0]?.text.trim().length ?? 0) > 0);
+
+  // Newer Gemini models (3.5 Flash-Lite+) reject requests ending in a prefilled model turn.
+  while (
+    formattedContents.length > 0 &&
+    formattedContents[formattedContents.length - 1]?.role === "model"
+  ) {
+    formattedContents.pop();
+  }
+
   for (const model of models) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(
-      apiKey,
-    )}`;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model,
+    )}:streamGenerateContent?alt=sse`;
 
     const attempt = await fetch(endpoint, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
       ...(signal ? { signal } : {}),
       body: JSON.stringify({
         systemInstruction: {
           parts: [{ text: systemPrompt }],
         },
-        contents: messages.map((m) => ({
-          role: m.role === "assistant" ? "model" : "user",
-          parts: [{ text: m.content.slice(0, 4000) }],
-        })),
+        contents: formattedContents,
         generationConfig: {
-          maxOutputTokens: 650,
-          temperature: 0.7,
+          maxOutputTokens: 750,
         },
       }),
     });
@@ -245,12 +265,19 @@ async function streamGeminiSse(
       if (!data) continue;
       try {
         const parsed = JSON.parse(data) as {
-          candidates?: { content?: { parts?: { text?: string }[] } }[];
+          candidates?: {
+            content?: {
+              parts?: { text?: string; thought?: boolean }[];
+            };
+          }[];
         };
-        const text = parsed.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (typeof text === "string" && text.length > 0) {
-          emittedAny = true;
-          onDelta(text);
+        const parts = parsed.candidates?.[0]?.content?.parts ?? [];
+        for (const part of parts) {
+          if (part.thought) continue;
+          if (typeof part.text === "string" && part.text.length > 0) {
+            emittedAny = true;
+            onDelta(part.text);
+          }
         }
       } catch {
         // Ignore partial chunk JSON
