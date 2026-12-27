@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -106,16 +106,25 @@ describe("Interactive wellbeing features", () => {
     expect(screen.getByText(/Restless or Anxious/i)).toBeTruthy();
   });
 
-  it("handles missing Web Speech API safely in useVoiceDictation without throwing", () => {
-    render(<VoiceHarness />);
-    expect(screen.getByTestId("supported").textContent).toBe("false");
+  it("handles missing voice APIs safely in useVoiceDictation without throwing", () => {
+    const prevSecure = window.isSecureContext;
+    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+    try {
+      render(<VoiceHarness />);
+      expect(screen.getByTestId("supported").textContent).toBe("false");
 
-    fireEvent.click(screen.getByRole("button", { name: "Mic" }));
-    expect(screen.getByTestId("listening").textContent).toBe("false");
-    expect(screen.getByTestId("notice").textContent).toContain("Chrome, Edge, or Android");
+      fireEvent.click(screen.getByRole("button", { name: "Mic" }));
+      expect(screen.getByTestId("listening").textContent).toBe("false");
+      expect(screen.getByTestId("notice").textContent).toContain("unavailable in this browser");
+    } finally {
+      Object.defineProperty(window, "isSecureContext", { value: prevSecure, configurable: true });
+    }
   });
 
   it("preserves microphone permission error notice when onend immediately follows onerror", () => {
+    const prevSecure = window.isSecureContext;
+    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+
     class MockSpeechRecognition {
       lang = "";
       continuous = false;
@@ -144,6 +153,87 @@ describe("Interactive wellbeing features", () => {
       );
     } finally {
       delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
+      Object.defineProperty(window, "isSecureContext", { value: prevSecure, configurable: true });
+    }
+  });
+
+  it("records via MediaRecorder and appends Gemini /api/transcribe output cleanly", async () => {
+    const prevSecure = window.isSecureContext;
+    const prevMediaDevices = navigator.mediaDevices;
+    const prevRecorder = window.MediaRecorder;
+    const prevFetch = globalThis.fetch;
+
+    const stopTrackSpy = vi.fn();
+    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({
+          getTracks: () => [{ stop: stopTrackSpy }],
+        }),
+      },
+    });
+
+    class MockMediaRecorder {
+      static isTypeSupported = () => true;
+      state: "inactive" | "recording" = "inactive";
+      mimeType = "audio/webm";
+      ondataavailable: ((event: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+
+      start() {
+        this.state = "recording";
+      }
+
+      stop() {
+        this.state = "inactive";
+        const largeChunk = new Blob([new Uint8Array(600).fill(7)], { type: "audio/webm" });
+        this.ondataavailable?.({ data: largeChunk });
+        this.onstop?.();
+      }
+    }
+
+    (window as unknown as { MediaRecorder: unknown }).MediaRecorder = MockMediaRecorder;
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ ok: true, transcript: "I feel nervous before maths exam." }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      );
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+
+    try {
+      render(<VoiceHarness />);
+      expect(screen.getByTestId("supported").textContent).toBe("true");
+
+      fireEvent.click(screen.getByRole("button", { name: "Mic" }));
+      await waitFor(() => {
+        expect(screen.getByTestId("listening").textContent).toBe("true");
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Mic" }));
+      await waitFor(() => {
+        expect(screen.getByTestId("value").textContent).toBe(
+          "Before sleep I feel nervous before maths exam.",
+        );
+      });
+
+      expect(stopTrackSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/transcribe",
+        expect.objectContaining({ method: "POST" }),
+      );
+    } finally {
+      Object.defineProperty(window, "isSecureContext", { value: prevSecure, configurable: true });
+      Object.defineProperty(navigator, "mediaDevices", {
+        configurable: true,
+        value: prevMediaDevices,
+      });
+      (window as unknown as { MediaRecorder: unknown }).MediaRecorder = prevRecorder;
+      globalThis.fetch = prevFetch;
     }
   });
 });

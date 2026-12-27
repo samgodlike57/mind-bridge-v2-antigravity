@@ -7,6 +7,7 @@ import {
   Edit3,
   Heart,
   LifeBuoy,
+  Loader2,
   LockKeyhole,
   MessageCircleHeart,
   Mic,
@@ -103,11 +104,16 @@ export function ChatWorkspace({ threadId, initialStarter }: ChatWorkspaceProps) 
   const activeLanguage: CompanionLanguage = activeThread?.language ?? preferences.language;
   const includeMoodContext = activeThread?.includeMoodContext ?? true;
 
-  const { isListening, voiceNotice, toggleListening, stopListening } = useVoiceDictation(
-    draft,
-    setDraft,
-    "en-IN",
-  );
+  const {
+    isListening,
+    isTranscribing,
+    recordingSeconds,
+    voiceLevel,
+    voiceError,
+    voiceNotice,
+    toggleListening,
+    stopListening,
+  } = useVoiceDictation(draft, setDraft, activeLanguage);
 
   const isStreamingThisThread = Boolean(
     chatStream?.isStreaming && (!activeThread || chatStream.threadId === activeThread.id),
@@ -732,28 +738,68 @@ export function ChatWorkspace({ threadId, initialStarter }: ChatWorkspaceProps) 
               aria-label="Message MindBridge"
             />
             <div className="chat-composer-footer">
-              <span className="chat-composer-hint" aria-live="polite">
+              <span
+                className={`chat-composer-hint${voiceError ? " is-error" : isListening || isTranscribing ? " is-active" : ""}`}
+                aria-live="polite"
+              >
                 {voiceNotice || "Non-diagnostic reflection · Text or voice input supported"}
               </span>
               <div className="chat-composer-actions">
                 <button
                   type="button"
                   className={`voice-mic-btn glass-button${isListening ? " listening" : ""}`}
-                  onClick={toggleListening}
-                  disabled={!isReady || isStreamingThisThread}
+                  onClick={() => void toggleListening()}
+                  disabled={!isReady || isStreamingThisThread || isTranscribing}
                   aria-pressed={isListening}
-                  aria-label={isListening ? "Stop voice dictation" : "Speak instead of typing"}
-                  title={isListening ? "Stop voice input" : "Speak in English or Hinglish"}
+                  aria-label={
+                    isTranscribing
+                      ? "Converting voice note"
+                      : isListening
+                        ? "Stop recording and convert voice"
+                        : "Speak instead of typing"
+                  }
+                  title={
+                    isListening
+                      ? "Tap to stop and convert speech to text"
+                      : "Speak in English or Hinglish"
+                  }
                 >
-                  {isListening ? <MicOff size={15} /> : <Mic size={15} />}
-                  <span>{isListening ? "Listening…" : "Speak"}</span>
+                  {isTranscribing ? (
+                    <>
+                      <Loader2 size={15} className="voice-spin" />
+                      <span>Converting…</span>
+                    </>
+                  ) : isListening ? (
+                    <>
+                      <span className="voice-wave-bars" aria-hidden="true">
+                        <i style={{ transform: `scaleY(${0.35 + voiceLevel * 0.65})` }} />
+                        <i style={{ transform: `scaleY(${0.5 + voiceLevel * 0.8})` }} />
+                        <i style={{ transform: `scaleY(${0.35 + voiceLevel * 0.65})` }} />
+                      </span>
+                      <MicOff size={14} />
+                      <span>
+                        Done
+                        {recordingSeconds > 0
+                          ? ` · ${Math.floor(recordingSeconds / 60)}:${String(recordingSeconds % 60).padStart(2, "0")}`
+                          : ""}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Mic size={15} />
+                      <span>Speak</span>
+                    </>
+                  )}
                 </button>
                 {isStreamingThisThread ? (
                   <Button type="button" variant="outline" onClick={stopChatStream}>
                     <Square size={14} /> Stop
                   </Button>
                 ) : (
-                  <Button type="submit" disabled={!isReady || draft.trim().length === 0}>
+                  <Button
+                    type="submit"
+                    disabled={!isReady || isTranscribing || draft.trim().length === 0}
+                  >
                     <Send size={14} /> Send
                   </Button>
                 )}

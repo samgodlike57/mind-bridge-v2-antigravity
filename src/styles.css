@@ -5184,6 +5184,43 @@
   }
 }
 
+.voice-wave-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+
+.voice-wave-bars i {
+  display: block;
+  width: 2.5px;
+  height: 100%;
+  border-radius: 999px;
+  background: currentColor;
+  transform-origin: center;
+  transition: transform 90ms ease;
+}
+
+.voice-spin {
+  animation: voiceSpin 1s linear infinite;
+}
+
+@keyframes voiceSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.chat-composer-hint.is-error {
+  color: var(--destructive);
+  font-weight: 600;
+}
+
+.chat-composer-hint.is-active {
+  color: var(--mb-primary-deep);
+  font-weight: 600;
+}
+
 /* 2D Emotion Quadrant Map in Feelings Picker */
 .feelings-head-actions {
   display: flex;

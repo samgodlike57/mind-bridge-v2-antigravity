@@ -167,7 +167,7 @@ async function streamOpenAiCompatibleSse(
   return emittedAny;
 }
 
-function readServerEnv(name: string): string | undefined {
+export function readServerEnv(name: string): string | undefined {
   const cfEnv = (globalThis as { __env__?: Record<string, unknown> }).__env__;
   const cfVal = cfEnv?.[name];
   if (typeof cfVal === "string" && cfVal.trim().length > 0) {
@@ -432,4 +432,131 @@ export async function createCompanionSseStream(
       }
     },
   });
+}
+
+export interface TranscribeAudioResult {
+  ok: boolean;
+  status: number;
+  transcript: string;
+  code?: "NO_PROVIDER" | "UPSTREAM_FAILED";
+  error?: string;
+}
+
+export async function transcribeAudioWithGemini(
+  input: {
+    audioBase64: string;
+    mimeType: string;
+    language: "en" | "hinglish";
+  },
+  signal?: AbortSignal,
+): Promise<TranscribeAudioResult> {
+  const geminiKey = readServerEnv("GEMINI_API_KEY");
+  if (!geminiKey) {
+    return {
+      ok: false,
+      status: 503,
+      transcript: "",
+      code: "NO_PROVIDER",
+      error: "Server voice transcription key is not configured.",
+    };
+  }
+
+  const customModel = readServerEnv("GEMINI_MODEL");
+  const models = Array.from(
+    new Set([
+      ...(customModel ? [customModel] : []),
+      "gemini-3.5-flash-lite",
+      "gemini-2.5-flash",
+      "gemini-3.8-flash",
+      "gemini-helium",
+    ]),
+  );
+
+  const instruction =
+    input.language === "hinglish"
+      ? "Transcribe what the person says in this audio note verbatim. They may speak English, Hindi, or mixed Hinglish (write Hindi words cleanly in natural Roman script + English words as spoken). Output ONLY the plain spoken transcript with normal punctuation—no quotes, no timestamps, no explanations. If there is only silence or background noise with no clear spoken words, output exactly: [NO_SPEECH]"
+      : "Transcribe what the person says in this audio note verbatim in clear natural text (if they mix English with occasional Hindi words, write Hinglish cleanly in Roman script). Output ONLY the plain spoken transcript with normal punctuation—no quotes, no timestamps, no explanations. If there is only silence or background noise with no clear spoken words, output exactly: [NO_SPEECH]";
+
+  let lastStatus = 502;
+  for (const model of models) {
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model,
+      )}:generateContent`;
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-goog-api-key": geminiKey,
+        },
+        ...(signal ? { signal } : {}),
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [
+                { text: instruction },
+                {
+                  inlineData: {
+                    mimeType: input.mimeType,
+                    data: input.audioBase64,
+                  },
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.1,
+            maxOutputTokens: 600,
+          },
+        }),
+      });
+
+      if (!res.ok) {
+        lastStatus = res.status;
+        continue;
+      }
+
+      const payload = (await res.json()) as {
+        candidates?: {
+          content?: {
+            parts?: { text?: string; thought?: boolean }[];
+          };
+        }[];
+      };
+
+      const parts = payload.candidates?.[0]?.content?.parts ?? [];
+      const rawText = parts
+        .filter((part) => !part.thought && typeof part.text === "string")
+        .map((part) => part.text ?? "")
+        .join(" ")
+        .trim();
+
+      if (!rawText || rawText.includes("[NO_SPEECH]")) {
+        return { ok: true, status: 200, transcript: "" };
+      }
+
+      const cleaned = rawText.replace(/^["'“”]+|["'“”]+$/g, "").trim();
+      return { ok: true, status: 200, transcript: cleaned };
+    } catch {
+      if (signal?.aborted) {
+        return {
+          ok: false,
+          status: 499,
+          transcript: "",
+          error: "Voice transcription was canceled.",
+        };
+      }
+      lastStatus = 502;
+    }
+  }
+
+  return {
+    ok: false,
+    status: lastStatus >= 400 ? lastStatus : 502,
+    transcript: "",
+    code: "UPSTREAM_FAILED",
+    error: "Could not reach voice transcription right now. You can keep typing anytime.",
+  };
 }

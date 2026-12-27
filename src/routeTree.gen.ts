@@ -16,6 +16,7 @@ import { Route as CheckInRouteImport } from './routes/check-in'
 import { Route as PauseRouteImport } from './routes/pause'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
 import { Route as ChatThreadIdRouteImport } from './routes/chat/$threadId'
 import { Route as ApiAccountDeleteRouteImport } from './routes/api/account/delete'
@@ -55,6 +56,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTranscribeRoute = ApiTranscribeRouteImport.update({
+  id: '/api/transcribe',
+  path: '/api/transcribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ChatIndexRoute = ChatIndexRouteImport.update({
   id: '/chat/',
   path: '/chat/',
@@ -79,6 +85,7 @@ export interface FileRoutesByFullPath {
   '/pause': typeof PauseRoute
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/transcribe': typeof ApiTranscribeRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat/': typeof ChatIndexRoute
   '/api/account/delete': typeof ApiAccountDeleteRoute
@@ -91,6 +98,7 @@ export interface FileRoutesByTo {
   '/pause': typeof PauseRoute
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/transcribe': typeof ApiTranscribeRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat': typeof ChatIndexRoute
   '/api/account/delete': typeof ApiAccountDeleteRoute
@@ -104,6 +112,7 @@ export interface FileRoutesById {
   '/pause': typeof PauseRoute
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/transcribe': typeof ApiTranscribeRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat/': typeof ChatIndexRoute
   '/api/account/delete': typeof ApiAccountDeleteRoute
@@ -118,6 +127,7 @@ export interface FileRouteTypes {
     | '/pause'
     | '/support'
     | '/api/chat'
+    | '/api/transcribe'
     | '/chat/$threadId'
     | '/chat/'
     | '/api/account/delete'
@@ -130,6 +140,7 @@ export interface FileRouteTypes {
     | '/pause'
     | '/support'
     | '/api/chat'
+    | '/api/transcribe'
     | '/chat/$threadId'
     | '/chat'
     | '/api/account/delete'
@@ -142,6 +153,7 @@ export interface FileRouteTypes {
     | '/pause'
     | '/support'
     | '/api/chat'
+    | '/api/transcribe'
     | '/chat/$threadId'
     | '/chat/'
     | '/api/account/delete'
@@ -155,6 +167,7 @@ export interface RootRouteChildren {
   PauseRoute: typeof PauseRoute
   SupportRoute: typeof SupportRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiTranscribeRoute: typeof ApiTranscribeRoute
   ChatThreadIdRoute: typeof ChatThreadIdRoute
   ChatIndexRoute: typeof ChatIndexRoute
   ApiAccountDeleteRoute: typeof ApiAccountDeleteRoute
@@ -211,6 +224,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/transcribe': {
+      id: '/api/transcribe'
+      path: '/api/transcribe'
+      fullPath: '/api/transcribe'
+      preLoaderRoute: typeof ApiTranscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/chat/': {
       id: '/chat/'
       path: '/chat'
@@ -243,6 +263,7 @@ const rootRouteChildren: RootRouteChildren = {
   PauseRoute: PauseRoute,
   SupportRoute: SupportRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiTranscribeRoute: ApiTranscribeRoute,
   ChatThreadIdRoute: ChatThreadIdRoute,
   ChatIndexRoute: ChatIndexRoute,
   ApiAccountDeleteRoute: ApiAccountDeleteRoute,
