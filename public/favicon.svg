@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="mb-bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3c8272" />
+      <stop offset="55%" stop-color="#295d54" />
+      <stop offset="100%" stop-color="#1f4641" />
+    </linearGradient>
+    <radialGradient id="mb-glow" cx="32" cy="24" r="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#b7ebd8" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#b7ebd8" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="mb-arch" x1="14" y1="42" x2="50" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#dff6ec" />
+      <stop offset="50%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#e3defc" />
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#mb-bg)" />
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#mb-glow)" />
+  <rect
+    x="2.75"
+    y="2.75"
+    width="58.5"
+    height="58.5"
+    rx="15.25"
+    fill="none"
+    stroke="#ffffff"
+    stroke-opacity="0.22"
+    stroke-width="1.5"
+  />
+
+  <!-- Soft outer breath ring -->
+  <circle
+    cx="32"
+    cy="23"
+    r="9"
+    fill="#d9d5fb"
+    fill-opacity="0.2"
+  />
+  <!-- Glowing orb core -->
+  <circle cx="32" cy="23" r="5.5" fill="#f7fcfa" />
+
+  <!-- Tranquil bridge arch -->
+  <path
+    d="M 14 43 Q 32 27 50 43"
+    fill="none"
+    stroke="url(#mb-arch)"
+    stroke-width="5"
+    stroke-linecap="round"
+  />
+
+  <!-- Left and right anchor nodes -->
+  <circle cx="14" cy="43" r="3.6" fill="#d9f4ea" />
+  <circle cx="50" cy="43" r="3.6" fill="#e5e0ff" />
+
+  <!-- Subtle steady water horizon line -->
+  <path
+    d="M 18 50.5 H 46"
+    fill="none"
+    stroke="#c8ebe0"
+    stroke-opacity="0.58"
+    stroke-width="2.6"
+    stroke-linecap="round"
+  />
+</svg>
