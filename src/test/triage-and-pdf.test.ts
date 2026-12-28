@@ -146,7 +146,8 @@ describe("warm personalized companion framing", () => {
     );
 
     expect(prompt).toContain('"Samraat"');
-    expect(prompt).toContain("THERAPEUTIC PRESENCE & WARMTH");
+    expect(prompt).toContain("GROUNDED THERAPIST-FRIEND VOICE");
+    expect(prompt).toContain("my heart breaks");
     expect(prompt).toContain("Tele-MANAS 14416");
     expect(prompt).toContain("NEVER diagnose");
   });

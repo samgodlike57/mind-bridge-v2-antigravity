@@ -158,22 +158,22 @@ export function buildReflectiveFallbackReply(
   const personalGreeting =
     displayName && turnNumber === 1
       ? isHinglish
-        ? `${displayName}, main yahin hoon—aap jo bhi mehsoos kar rahe ho, usse akele uthane ki zaroorat nahi.`
-        : `${displayName}, I'm right here with you—take one slow breath, you don't have to hold all of this alone.`
+        ? `Hey ${displayName} — chalo isko step by step dekhte hain.`
+        : `Hey ${displayName} — glad you brought this up. Let's sort through it step by step.`
       : "";
 
   const memoryHint =
     payload.memoryFacts.length > 0
       ? isHinglish
-        ? `Mujhe yaad hai aapne pehle bataya tha ("${payload.memoryFacts[0]}"). `
-        : `Holding gently onto what you shared before ("${payload.memoryFacts[0]}"), `
+        ? `Pichhli baat dhyan mein rakhte hue ("${payload.memoryFacts[0]}"), `
+        : `Keeping in mind what you mentioned earlier ("${payload.memoryFacts[0]}"), `
       : "";
 
   const moodHint =
     turnNumber === 1 && payload.recentMoodSummary
       ? isHinglish
-        ? `Aapke recent check-in (${payload.recentMoodSummary}) ko dekhte hue, aaj khud par thodi narmi rakhna bilkul zaroori hai.`
-        : `Especially after your recent check-in (${payload.recentMoodSummary}), being extra gentle with yourself today makes complete sense.`
+        ? `Recent check-in (${payload.recentMoodSummary}) ko dekhte hue, aaj pace steady rakhna makes sense.`
+        : `With your recent check-in (${payload.recentMoodSummary}), pacing yourself makes total sense.`
       : "";
 
   // Session Phase shifts cleanly across turns just like a real structured therapy session:

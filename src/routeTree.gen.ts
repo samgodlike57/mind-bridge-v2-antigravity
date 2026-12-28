@@ -16,6 +16,7 @@ import { Route as CheckInRouteImport } from './routes/check-in'
 import { Route as PauseRouteImport } from './routes/pause'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiMedicalHistoryRouteImport } from './routes/api/medical-history'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
 import { Route as ChatThreadIdRouteImport } from './routes/chat/$threadId'
@@ -56,6 +57,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMedicalHistoryRoute = ApiMedicalHistoryRouteImport.update({
+  id: '/api/medical-history',
+  path: '/api/medical-history',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTranscribeRoute = ApiTranscribeRouteImport.update({
   id: '/api/transcribe',
   path: '/api/transcribe',
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/pause': typeof PauseRoute
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/medical-history': typeof ApiMedicalHistoryRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat/': typeof ChatIndexRoute
@@ -98,6 +105,7 @@ export interface FileRoutesByTo {
   '/pause': typeof PauseRoute
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/medical-history': typeof ApiMedicalHistoryRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat': typeof ChatIndexRoute
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/pause': typeof PauseRoute
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/medical-history': typeof ApiMedicalHistoryRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat/': typeof ChatIndexRoute
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
     | '/pause'
     | '/support'
     | '/api/chat'
+    | '/api/medical-history'
     | '/api/transcribe'
     | '/chat/$threadId'
     | '/chat/'
@@ -140,6 +150,7 @@ export interface FileRouteTypes {
     | '/pause'
     | '/support'
     | '/api/chat'
+    | '/api/medical-history'
     | '/api/transcribe'
     | '/chat/$threadId'
     | '/chat'
@@ -153,6 +164,7 @@ export interface FileRouteTypes {
     | '/pause'
     | '/support'
     | '/api/chat'
+    | '/api/medical-history'
     | '/api/transcribe'
     | '/chat/$threadId'
     | '/chat/'
@@ -167,6 +179,7 @@ export interface RootRouteChildren {
   PauseRoute: typeof PauseRoute
   SupportRoute: typeof SupportRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiMedicalHistoryRoute: typeof ApiMedicalHistoryRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ChatThreadIdRoute: typeof ChatThreadIdRoute
   ChatIndexRoute: typeof ChatIndexRoute
@@ -224,6 +237,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/medical-history': {
+      id: '/api/medical-history'
+      path: '/api/medical-history'
+      fullPath: '/api/medical-history'
+      preLoaderRoute: typeof ApiMedicalHistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/transcribe': {
       id: '/api/transcribe'
       path: '/api/transcribe'
@@ -263,6 +283,7 @@ const rootRouteChildren: RootRouteChildren = {
   PauseRoute: PauseRoute,
   SupportRoute: SupportRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiMedicalHistoryRoute: ApiMedicalHistoryRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   ChatThreadIdRoute: ChatThreadIdRoute,
   ChatIndexRoute: ChatIndexRoute,

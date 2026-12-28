@@ -10,8 +10,7 @@ import {
   LockKeyhole,
   MessageCircleHeart,
   Plus,
-  Send,
-  Sparkles,
+  Stethoscope,
   Sun,
   Wind,
   X,
@@ -32,12 +31,6 @@ const MOODS = [
   { value: 4, label: "Good", face: "🙂" },
   { value: 5, label: "Bright", face: "😊" },
 ] as const;
-
-const HOME_PROMPTS = [
-  "Exams and deadlines feel overwhelming today",
-  "Neend nahi aa rahi, mind keeps racing",
-  "I want a quiet place to organize my thoughts",
-];
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -71,70 +64,51 @@ function HomePage() {
     threads,
     smallWins,
     consentSatisfied,
+    medicalHistory,
     saveCheckIn,
-    sendMessageToThread,
     addSmallWin,
     toggleDemoMode,
   } = useMindBridge();
 
-  const [chatInput, setChatInput] = useState("");
   const [quickMood, setQuickMood] = useState<1 | 2 | 3 | 4 | 5 | null>(null);
   const [quickNote, setQuickNote] = useState("");
   const [quickSavedText, setQuickSavedText] = useState("");
   const [winInput, setWinInput] = useState("");
   const [drawnWin, setDrawnWin] = useState<string | null>(null);
   const [showConsentInline, setShowConsentInline] = useState(false);
-  const [pendingStarter, setPendingStarter] = useState<string | null>(null);
-  const [isStartingChat, setIsStartingChat] = useState(false);
+  const [pendingDestination, setPendingDestination] = useState<"chat" | "medical-history" | null>(
+    null,
+  );
 
   const summary = useMemo(() => summarizeCheckInPatterns(checkIns), [checkIns]);
   const latestEntry = checkIns[0] ?? null;
 
-  const launchChat = useCallback(
-    async (text: string) => {
-      if (!text || isStartingChat) return;
-      setIsStartingChat(true);
-      setPendingStarter(null);
+  const navigateToChatDestination = useCallback(
+    async (destination: "chat" | "medical-history") => {
+      setPendingDestination(null);
       setShowConsentInline(false);
-      setChatInput("");
-      try {
-        if (consentSatisfied) {
-          await navigate({
-            to: "/chat",
-            search: { starter: text },
-          });
-          return;
-        }
-        const thread = await sendMessageToThread(null, text);
-        if (thread) {
-          await navigate({
-            to: "/chat/$threadId",
-            params: { threadId: thread.id },
-          });
-        }
-      } finally {
-        setIsStartingChat(false);
-      }
+      await navigate({
+        to: "/chat",
+        ...(destination === "medical-history" ? { search: { view: "medical-history" } } : {}),
+      });
     },
-    [consentSatisfied, isStartingChat, navigate, sendMessageToThread],
+    [navigate],
   );
 
-  async function handleStartChat(promptText?: string) {
-    const text = (promptText ?? chatInput).trim();
-    if (!text || isStartingChat) return;
+  function handleOpenChatDestination(destination: "chat" | "medical-history") {
     if (!consentSatisfied && !demoMode) {
-      setPendingStarter(text);
+      setPendingDestination(destination);
       setShowConsentInline(true);
       return;
     }
-    await launchChat(text);
+    void navigateToChatDestination(destination);
   }
 
   useEffect(() => {
-    if (!pendingStarter) return;
+    if (!pendingDestination) return;
     if (!consentSatisfied && !demoMode) return;
-    void launchChat(pendingStarter);
-  }, [consentSatisfied, demoMode, launchChat, pendingStarter]);
+    void navigateToChatDestination(pendingDestination);
+  }, [consentSatisfied, demoMode, navigateToChatDestination, pendingDestination]);
 
   async function handleQuickCheckIn(event: FormEvent) {
     event.preventDefault();
@@ -202,43 +176,36 @@ function HomePage() {
               pause, or prepare a doctor-ready summary—private by default.
             </p>
 
-            <form
-              className="home-chat-launcher glass-inset"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void handleStartChat();
-              }}
-            >
-              <div className="home-chat-input-row">
-                <MessageCircleHeart size={18} className="home-chat-icon" />
-                <Input
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="What’s on your mind? (EN or Hinglish)…"
-                  aria-label="Start a reflection conversation"
-                  maxLength={400}
-                />
+            <div className="home-chat-cta-bar glass-inset">
+              <div className="home-chat-cta-copy">
+                <strong>Ready to talk or check your clinical chat summary?</strong>
+                <span>
+                  Open the MindBridge chatbot to start a conversation, browse Chat History, or
+                  review your auto-updated Medical History.
+                </span>
+              </div>
+              <div className="home-chat-cta-actions">
                 <Button
-                  type="submit"
-                  disabled={!isReady || chatInput.trim().length === 0 || isStartingChat}
+                  type="button"
+                  size="lg"
+                  className="home-want-chat-btn"
+                  disabled={!isReady}
+                  onClick={() => handleOpenChatDestination("chat")}
                 >
-                  <Send size={15} /> {isStartingChat ? "Opening chat…" : "Talk it out"}
+                  <MessageCircleHeart size={18} /> Want to chat? <ArrowRight size={16} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  disabled={!isReady}
+                  onClick={() => handleOpenChatDestination("medical-history")}
+                >
+                  <Stethoscope size={16} /> Medical History
+                  {medicalHistory.symptoms.length > 0 ? ` (${medicalHistory.symptoms.length})` : ""}
                 </Button>
               </div>
-              <div className="home-starter-pills">
-                {HOME_PROMPTS.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    className="home-starter-pill"
-                    disabled={isStartingChat}
-                    onClick={() => void handleStartChat(prompt)}
-                  >
-                    <Sparkles size={12} /> {prompt}
-                  </button>
-                ))}
-              </div>
-            </form>
+            </div>
 
             <div className="welcome-detail">
               <LockKeyhole size={14} />
@@ -268,7 +235,7 @@ function HomePage() {
           onClick={(e) => {
             if (e.target === e.currentTarget) {
               setShowConsentInline(false);
-              setPendingStarter(null);
+              setPendingDestination(null);
             }
           }}
         >
@@ -281,7 +248,7 @@ function HomePage() {
                 aria-label="Close safety check"
                 onClick={() => {
                   setShowConsentInline(false);
-                  setPendingStarter(null);
+                  setPendingDestination(null);
                 }}
               >
                 <X size={16} />

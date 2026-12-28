@@ -35,13 +35,16 @@ import {
   readGuestSmallWins,
   readGuestThreads,
   readPalette,
+  readStoredMedicalAiCache,
   saveCalmMotion,
   saveGuestCheckIn,
   saveGuestConsent,
   saveGuestPreferences,
   saveGuestSafetyPlan,
   savePalette,
+  saveStoredMedicalAiCache,
   setDemoMode as persistDemoMode,
+  type StoredMedicalAiCache,
   updateGuestCheckIn,
   updateGuestMemoryFact,
   upsertGuestThread,
@@ -56,6 +59,12 @@ import {
   type SafetyPlanData,
   type SmallWin,
 } from "@/lib/guest-data";
+import {
+  extractMedicalHistoryFromChats,
+  mergeAiClinicalIntake,
+  type AiClinicalSynthesisPatch,
+  type MedicalHistoryReport,
+} from "@/lib/medical-history";
 import { assessTextSafety, type SafetyAssessment } from "@/lib/triage";
 
 export interface MigrationSummary {
@@ -91,6 +100,9 @@ interface MindBridgeContextValue {
   safetyPlan: SafetyPlanData;
   pendingGuestMigration: MigrationSummary | null;
   chatStream: ChatStreamStatus | null;
+  medicalHistory: MedicalHistoryReport;
+  isRefreshingMedicalHistory: boolean;
+  refreshMedicalHistory: (force?: boolean) => Promise<void>;
   toggleDemoMode: (next?: boolean) => void;
   setPalette: (palette: CalmingPalette) => void;
   toggleCalmMotion: (next?: boolean) => void;
@@ -195,6 +207,9 @@ export function MindBridgeProvider({ children }: { children: ReactNode }) {
   });
   const [migrationDismissed, setMigrationDismissed] = useState(false);
   const [chatStream, setChatStream] = useState<ChatStreamStatus | null>(null);
+  const [storedMedicalAi, setStoredMedicalAi] = useState<StoredMedicalAiCache | null>(null);
+  const [isRefreshingMedicalHistory, setIsRefreshingMedicalHistory] = useState(false);
+  const medicalAiRequestedRef = useRef<string>("");
   const streamAbortRef = useRef<AbortController | null>(null);
 
   const hydrateGuestFromBrowser = useCallback(() => {
@@ -209,6 +224,7 @@ export function MindBridgeProvider({ children }: { children: ReactNode }) {
     setDemoModeState(readDemoMode(storage));
     setPaletteState(readPalette(storage));
     setCalmMotionState(readCalmMotion(storage));
+    setStoredMedicalAi(readStoredMedicalAiCache(storage));
   }, []);
 
   const loadAccountRecords = useCallback(async (user: User) => {
@@ -1121,6 +1137,8 @@ export function MindBridgeProvider({ children }: { children: ReactNode }) {
     setPaletteState("sage");
     setCalmMotionState(false);
     setChatStream(null);
+    setStoredMedicalAi(null);
+    medicalAiRequestedRef.current = "";
   }, []);
 
   const migrateGuestDataToAccount = useCallback<
@@ -1259,6 +1277,113 @@ export function MindBridgeProvider({ children }: { children: ReactNode }) {
     }
   }, [authUser]);
 
+  const baseMedicalHistory = useMemo(
+    () =>
+      extractMedicalHistoryFromChats(activeThreads, {
+        checkIns: activeCheckIns,
+        memoryFacts: activeMemoryFacts.map((item) => item.fact),
+      }),
+    [activeThreads, activeCheckIns, activeMemoryFacts],
+  );
+
+  const medicalHistory = useMemo(() => {
+    if (
+      !demoMode &&
+      storedMedicalAi &&
+      storedMedicalAi.fingerprint === baseMedicalHistory.sourceFingerprint
+    ) {
+      return mergeAiClinicalIntake(
+        baseMedicalHistory,
+        storedMedicalAi.patch as AiClinicalSynthesisPatch,
+      );
+    }
+    return baseMedicalHistory;
+  }, [baseMedicalHistory, demoMode, storedMedicalAi]);
+
+  const refreshMedicalHistory = useCallback(
+    async (force = false) => {
+      if (demoMode || baseMedicalHistory.analyzedMessageCount === 0) return;
+      const fp = baseMedicalHistory.sourceFingerprint;
+      if (!force && storedMedicalAi?.fingerprint === fp) return;
+
+      medicalAiRequestedRef.current = fp;
+      setIsRefreshingMedicalHistory(true);
+      try {
+        const recent = activeCheckIns[0];
+        const recentMoodSummary = recent
+          ? `latest mood ${recent.mood}/5${recent.sleepHours !== null ? `, sleep ${recent.sleepHours}h` : ""}`
+          : "";
+        const res = await fetch("/api/medical-history", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            ...(activePreferences.displayAlias.trim()
+              ? { displayAlias: activePreferences.displayAlias.trim() }
+              : {}),
+            ...(recentMoodSummary ? { recentMoodSummary } : {}),
+            threads: activeThreads.slice(0, 20).map((t) => ({
+              id: t.id,
+              title: t.title,
+              updatedAt: t.updatedAt,
+              messages: t.messages.slice(-40).map((m) => ({
+                role: m.role,
+                content: m.content,
+                createdAt: m.createdAt,
+              })),
+            })),
+          }),
+        });
+        if (!res.ok) return;
+        const payload = (await res.json()) as {
+          ok?: boolean;
+          patch?: AiClinicalSynthesisPatch | null;
+        };
+        if (payload.ok && payload.patch) {
+          const cache: StoredMedicalAiCache = {
+            fingerprint: fp,
+            patch: payload.patch as unknown as Record<string, unknown>,
+          };
+          saveStoredMedicalAiCache(window.localStorage, cache);
+          setStoredMedicalAi(cache);
+        }
+      } catch {
+        // Silent fallback to instant local clinical pattern extraction
+      } finally {
+        setIsRefreshingMedicalHistory(false);
+      }
+    },
+    [
+      activeCheckIns,
+      activePreferences.displayAlias,
+      activeThreads,
+      baseMedicalHistory.analyzedMessageCount,
+      baseMedicalHistory.sourceFingerprint,
+      demoMode,
+      storedMedicalAi?.fingerprint,
+    ],
+  );
+
+  useEffect(() => {
+    if (!isReady || demoMode || chatStream?.isStreaming) return;
+    if (baseMedicalHistory.analyzedMessageCount === 0) return;
+    const fp = baseMedicalHistory.sourceFingerprint;
+    if (storedMedicalAi?.fingerprint === fp || medicalAiRequestedRef.current === fp) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void refreshMedicalHistory(false);
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [
+    baseMedicalHistory.analyzedMessageCount,
+    baseMedicalHistory.sourceFingerprint,
+    chatStream?.isStreaming,
+    demoMode,
+    isReady,
+    refreshMedicalHistory,
+    storedMedicalAi?.fingerprint,
+  ]);
+
   const value = useMemo<MindBridgeContextValue>(
     () => ({
       isReady,
@@ -1277,6 +1402,9 @@ export function MindBridgeProvider({ children }: { children: ReactNode }) {
       safetyPlan,
       pendingGuestMigration,
       chatStream,
+      medicalHistory,
+      isRefreshingMedicalHistory,
+      refreshMedicalHistory,
       toggleDemoMode,
       setPalette,
       toggleCalmMotion,
@@ -1322,6 +1450,9 @@ export function MindBridgeProvider({ children }: { children: ReactNode }) {
       safetyPlan,
       pendingGuestMigration,
       chatStream,
+      medicalHistory,
+      isRefreshingMedicalHistory,
+      refreshMedicalHistory,
       toggleDemoMode,
       setPalette,
       toggleCalmMotion,

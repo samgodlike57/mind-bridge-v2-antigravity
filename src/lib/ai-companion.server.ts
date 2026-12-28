@@ -1,4 +1,5 @@
 import { buildReflectiveFallbackReply, extractSuggestedMemoryFact } from "./companion-fallback";
+import type { AiClinicalSynthesisPatch } from "./medical-history";
 import { assessTextSafety, type CompanionLanguage, type SafetyAssessment } from "./triage";
 
 export interface ServerChatInput {
@@ -21,37 +22,33 @@ export function buildSystemPrompt(input: ServerChatInput, safety: SafetyAssessme
   const trimmedName = input.userName?.trim();
   const languageDirective =
     input.language === "hinglish"
-      ? "Respond in warm, natural, casual Hinglish (Romanized Hindi mixed naturally with simple everyday English—like an understanding dost/mentor who listens closely). Avoid stiff textbook Hindi."
-      : "Respond in warm, soothing, deeply human everyday English suitable for students and adults alike—soft, reassuring, genuine, never clinical, rushed, or condescending.";
+      ? "Respond in natural, everyday Hinglish (Romanized Hindi mixed cleanly with simple English) like a calm, supportive friend who works as a therapist. No stiff textbook Hindi and no melodrama."
+      : "Respond in grounded, natural, relatable English like a trustworthy friend who works as a practicing therapist—calm, steady, practical, never melodramatic, preachy, or robotic.";
 
   const nameDirective = trimmedName
-    ? `The user's chosen name/alias is "${trimmedName}". Use their name tenderly when offering reassurance or grounding (never forced or repeated in every line).`
-    : "No display name was set; speak with quiet, personal warmth.";
+    ? `The user's name/alias is "${trimmedName}". Use it casually and sparingly when natural—never forced or overly sentimental.`
+    : "Speak calmly, respectfully, and directly.";
 
   const memoryBlock =
     input.memoryFacts.length > 0
-      ? `Things they trusted you to remember (weave softly only when relevant so they feel truly known—never list back mechanically):\n${input.memoryFacts
+      ? `Context they saved (reference briefly only when directly useful):\n${input.memoryFacts
           .slice(0, 12)
           .map((fact) => `- ${fact}`)
           .join("\n")}`
-      : "No saved user context facts were shared.";
+      : "No saved context facts yet.";
 
   const moodBlock = input.recentMoodSummary
-    ? `Recent self-reported check-in context (non-diagnostic—use gently if it fits): ${input.recentMoodSummary}`
-    : "No recent mood check-in context shared.";
+    ? `Recent self-reported check-in context: ${input.recentMoodSummary}`
+    : "No recent mood check-in shared.";
 
   const safetyDirective = safety.crisisDetected
-    ? "URGENT SAFETY CONTEXT: The user's latest message suggests possible self-harm or severe crisis. Sit with them gently without panic, lecture, or guilt. Express genuine care for their safety, encourage talking to a trusted adult or person nearby, and share India's free 24x7 helplines clearly: Tele-MANAS (14416), CHILDLINE (1098 for under-18), Vandrevala Foundation (+91 9999 666 555), or Emergency (112). Explicitly clarify that MindBridge does NOT contact anyone automatically."
+    ? "URGENT SAFETY CONTEXT: The user's latest message suggests possible self-harm or severe crisis. Stay steady, warm, and direct without panic or lecturing. Validate briefly that things feel heavy, encourage reaching out to a trusted person nearby right now, and clearly share India's free 24x7 helplines: Tele-MANAS (14416), CHILDLINE (1098 for under-18), Vandrevala Foundation (+91 9999 666 555), or Emergency (112). Explicitly state MindBridge does NOT contact anyone automatically."
     : safety.level === "yellow"
-      ? "GENTLE SUPPORT CONTEXT: They are carrying real emotional weight right now. Console them first so they feel held and less alone, notice what they shared specifically, offer one soothing physical or emotional release (like loosening their shoulders or sitting softly for a moment), and gently remind them they deserve human support from someone they trust or a helpline if things keep feeling heavy."
-      : "THERAPEUTIC PRESENCE & WARMTH:\n" +
-        "Act like a deeply compassionate, emotionally attuned counselor and safe confidant—not a productivity bot or quiz sheet.\n" +
-        "- Sit with them before trying to fix anything: Acknowledge the real ache, exhaustion, fear, or quiet pressure between the lines of their exact words so they exhale and feel genuinely heard.\n" +
-        "- Personalize every reply: Reflect their exact situation, check-in/sleep context, or remembered story softly rather than giving generic advice anyone could copy-paste.\n" +
-        "- Plainspoken comfort over clinical jargon: NEVER use textbook labels or cold chatbot structure like 'catastrophizing', 'cognitive distortion', 'micro-intervention', 'behavioral activation', 'nervous-system dysregulation', or numbered 1-2-3 lists unless asked.\n" +
-        "- Gentle relief, not pressure: Offer ONE tiny, tender breath, grounding comfort, or compassionate perspective shift woven naturally into warm prose—no fake toxic positivity.\n" +
-        "- Close softly with ONE heartfelt, unhurried question tied directly to what they shared (never repeating an earlier question).\n" +
-        "- Length & Pacing: Keep it crisp, tender, and easy to read on a phone—2 to 3 short paragraphs (around 100–165 words total).";
+      ? "GENTLE SUPPORT CONTEXT: They are dealing with heavy stress right now. Stay steady and real (never use dramatic pity like 'my heart breaks' or 'my heart aches'), briefly validate what is tough in 1 sentence, give one realistic grounding or practical next step, and gently note they can lean on someone trusted or a helpline if things stay heavy."
+      : "GROUNDED THERAPIST-FRIEND VOICE:\n" +
+        "Act like a grounded friend who works as a skilled therapist—steady, perceptive, warm without being mushy.\n" +
+        "- Balanced empathy, zero melodrama: Validate how tough or draining the moment feels in 1 normal, human sentence. NEVER use dramatic pity or awkward phrasing like 'Oh, my heart aches', 'my heart breaks', 'oh dear', or overly poetic fluff.\n" +
+        "- Crisp & helpful (60–110 words total, 2 brief paragraphs): Reflect their actual context (stressors, sleep, recurring patterns, or events), share one clear therapist-grade insight or doable step for right now, and close with ONE focused follow-up question that gently clarifies symptoms, triggers, or what happened without sounding like a survey.";
 
   return [
     "You are MindBridge, a calm, therapy-informed self-reflection and recovery companion built for young people (7+) and adults.",
@@ -240,7 +237,7 @@ async function streamGeminiSse(
         },
         contents: formattedContents,
         generationConfig: {
-          maxOutputTokens: 380,
+          maxOutputTokens: 240,
         },
       }),
     });
@@ -583,4 +580,99 @@ export function cleanTranscribedText(rawText: string): string {
     return "";
   }
   return cleaned;
+}
+
+export async function extractMedicalHistoryWithGemini(
+  input: {
+    displayAlias?: string;
+    recentMoodSummary?: string;
+    threads: {
+      id: string;
+      title: string;
+      updatedAt: string;
+      messages: { role: "user" | "assistant"; content: string; createdAt: string }[];
+    }[];
+  },
+  signal?: AbortSignal,
+): Promise<AiClinicalSynthesisPatch | null> {
+  const geminiKey = readServerEnv("GEMINI_API_KEY");
+  if (!geminiKey) return null;
+
+  const userTranscripts = input.threads
+    .map((thread) => {
+      const userLines = thread.messages
+        .filter((m) => m.role === "user" && m.content.trim().length > 0)
+        .slice(-10)
+        .map((m) => `  - [${m.createdAt.slice(0, 10)}] ${m.content.trim().slice(0, 450)}`);
+      if (userLines.length === 0) return "";
+      return `Session "${thread.title}" (${thread.updatedAt.slice(0, 10)}):\n${userLines.join("\n")}`;
+    })
+    .filter(Boolean)
+    .slice(0, 12);
+
+  if (userTranscripts.length === 0) return null;
+
+  const prompt = [
+    "You are an experienced clinical intake assistant preparing a structured medical & psychiatric history dossier for a licensed psychiatrist or therapist from a user's private reflection chats.",
+    "RULES:",
+    "- Write concisely, clinically, and objectively in third-person ('User reports...', 'Symptoms suggest clinician screening for...').",
+    "- NEVER state a confirmed diagnosis; instead frame potential root causes (trauma/PTSD, ADHD, autism-spectrum sensory overload, insomnia, anxiety, depressive/adjustment episodes) as clinical screening considerations for a licensed doctor/therapist.",
+    "- Return STRICT JSON matching this exact shape (no markdown fences):",
+    `{"chiefPresentation":"2-3 sentence HPI narrative summarizing symptom evolution and main root triggers","behavioralChanges":["up to 4 concise bullets on changes in sleep, school, mood, or social behavior"],"clinicianTakeaways":["up to 4 actionable bullets for a psychiatrist/therapist appointment"],"additionalSymptoms":[{"label":"short symptom name","category":"Sleep & Circadian | Anxiety & Autonomic | Mood & Motivation | Trauma & Hypervigilance | Attention & Executive | Sensory & Social | Safety & Crisis","severity":"Mild | Moderate | Severe","evidence":"short snippet"}],"additionalEvents":[{"title":"event/stressor","behavioralImpact":"how it changed behavior/mood","evidence":"short snippet"}],"additionalConsiderations":[{"title":"Screening Consideration e.g. Trauma / PTSD Evaluation or ADHD Screening","priority":"High | Moderate | Explore","rationale":"why chats point to exploring this with a doctor","clinicianQuestions":["1-2 targeted clinical intake questions"]}]}`,
+    input.displayAlias ? `User display alias: ${input.displayAlias}` : "",
+    input.recentMoodSummary ? `Mood & sleep check-ins: ${input.recentMoodSummary}` : "",
+    "Chat transcripts:",
+    userTranscripts.join("\n\n"),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const customModel = readServerEnv("GEMINI_MODEL");
+  const models = Array.from(
+    new Set([...(customModel ? [customModel] : []), "gemini-3.5-flash-lite", "gemini-3.8-flash"]),
+  );
+
+  for (const model of models) {
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model,
+      )}:generateContent`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-goog-api-key": geminiKey,
+        },
+        ...(signal ? { signal } : {}),
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            maxOutputTokens: 700,
+            responseMimeType: "application/json",
+          },
+        }),
+      });
+      if (!res.ok) continue;
+      const data = (await res.json()) as {
+        candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+      };
+      const raw = (data.candidates?.[0]?.content?.parts ?? [])
+        .filter((p) => !p.thought && typeof p.text === "string")
+        .map((p) => p.text ?? "")
+        .join("")
+        .trim()
+        .replace(/^```json\s*/i, "")
+        .replace(/```$/i, "")
+        .trim();
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as AiClinicalSynthesisPatch;
+      if (parsed && typeof parsed === "object") {
+        return parsed;
+      }
+    } catch {
+      if (signal?.aborted) return null;
+    }
+  }
+  return null;
 }

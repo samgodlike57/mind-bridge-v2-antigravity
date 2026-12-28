@@ -1,4 +1,5 @@
 import type { GuestCheckIn, MemoryFact } from "./guest-data";
+import type { MedicalHistoryReport } from "./medical-history";
 import { summarizeCheckInPatterns } from "./triage";
 
 export interface PdfReportOptions {
@@ -532,6 +533,110 @@ export function generateDoctorSummaryPdfBytes(options: PdfReportOptions): Uint8A
 
 export function generateDoctorSummaryPdfBlob(options: PdfReportOptions): Blob {
   const bytes = generateDoctorSummaryPdfBytes(options);
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return new Blob([copy.buffer], { type: "application/pdf" });
+}
+
+export interface MedicalHistoryPdfOptions {
+  report: MedicalHistoryReport;
+  displayAlias?: string;
+  isDemoData?: boolean;
+  generatedAt?: Date;
+}
+
+export function generateMedicalHistoryPdfBytes(options: MedicalHistoryPdfOptions): Uint8Array {
+  const { report } = options;
+  const generatedAt = options.generatedAt ?? new Date();
+  const canvas = new PdfCanvas();
+  const alias = options.displayAlias?.trim()
+    ? options.displayAlias.trim()
+    : "Confidential Intake Report";
+
+  canvas.drawHeaderBanner(
+    "MindBridge - Longitudinal Medical & Symptom History",
+    `${alias} | Sessions: ${report.analyzedThreadCount} | Updated: ${generatedAt.toLocaleDateString(
+      "en-US",
+      { month: "short", day: "numeric", year: "numeric" },
+    )}`,
+    options.isDemoData
+      ? "SYNTHETIC DEMO DATA PREVIEW - NOT REAL USER RECORDS"
+      : "Prepared automatically from chat history for psychiatrist or therapist review",
+  );
+
+  canvas.drawCalloutBox(
+    "Clinician Intake Notice (Non-Diagnostic)",
+    "This structured summary aggregates symptoms, severity cues, behavioral changes, and life events self-reported across chats to save evaluation time with a licensed psychiatrist or therapist. Screening considerations below are indicators to explore clinically, NOT a formal medical diagnosis.",
+    options.isDemoData ? "warn" : "neutral",
+  );
+
+  canvas.drawSectionTitle("Clinical Overview (History of Present Illness)");
+  canvas.drawKeyValueRow([
+    { label: "Chats Analyzed", value: String(report.analyzedThreadCount) },
+    { label: "User Messages", value: String(report.analyzedMessageCount) },
+    { label: "Symptoms Tracked", value: String(report.symptoms.length) },
+    { label: "Events / Triggers", value: String(report.eventsAndTriggers.length) },
+  ]);
+  canvas.drawBulletList([report.chiefPresentation]);
+
+  if (report.symptoms.length > 0) {
+    canvas.drawSectionTitle("Extracted Symptoms & Severity");
+    canvas.drawBulletList(
+      report.symptoms.map(
+        (sym) =>
+          `[${sym.severity.toUpperCase()}] ${sym.label} (${sym.category}, mentioned ${sym.mentions}x) - Evidence: "${sym.latestEvidence}"`,
+      ),
+    );
+  }
+
+  if (report.eventsAndTriggers.length > 0) {
+    canvas.drawSectionTitle("Contributing Events, Trauma Context & Behavioral Shifts");
+    canvas.drawBulletList(
+      report.eventsAndTriggers.map(
+        (ev) =>
+          `${ev.title} (${ev.category}) - Impact: ${ev.behavioralImpact} | Note: "${ev.evidence}"`,
+      ),
+    );
+  }
+
+  if (report.behavioralChanges.length > 0) {
+    canvas.drawSectionTitle("Behavioral & Functioning Observations");
+    canvas.drawBulletList(report.behavioralChanges);
+  }
+
+  if (report.clinicalConsiderations.length > 0) {
+    canvas.drawSectionTitle("Differential Screening Considerations for Clinician Evaluation");
+    canvas.drawBulletList(
+      report.clinicalConsiderations.map(
+        (con) => `[${con.priority} Priority] ${con.title}: ${con.rationale}`,
+      ),
+    );
+  }
+
+  if (report.clinicianTakeaways.length > 0) {
+    canvas.drawSectionTitle("Clinician Intake Discussion Takeaways");
+    canvas.drawBulletList(report.clinicianTakeaways);
+  }
+
+  if (report.timelineProgression.length > 0) {
+    canvas.drawSectionTitle("Chronological Conversation Progression");
+    canvas.drawBulletList(
+      report.timelineProgression.slice(0, 12).map((item) => {
+        const d = new Date(item.updatedAt).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+        });
+        const tags = item.topSymptoms.length > 0 ? ` [${item.topSymptoms.join(", ")}]` : "";
+        return `${d} - ${item.threadTitle}${tags}: ${item.summary}`;
+      }),
+    );
+  }
+
+  return canvas.buildBytes();
+}
+
+export function generateMedicalHistoryPdfBlob(options: MedicalHistoryPdfOptions): Blob {
+  const bytes = generateMedicalHistoryPdfBytes(options);
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
   return new Blob([copy.buffer], { type: "application/pdf" });

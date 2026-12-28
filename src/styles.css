@@ -6162,3 +6162,603 @@
     justify-content: space-between;
   }
 }
+
+/* Home Want-to-Chat Launcher */
+.home-chat-cta-bar {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 20px;
+}
+
+.home-chat-cta-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.home-chat-cta-copy strong {
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--mb-ink);
+}
+
+.home-chat-cta-copy span {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mb-muted);
+}
+
+.home-chat-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-want-chat-btn {
+  gap: 8px;
+  padding-inline: 20px;
+  border-radius: 14px;
+  font-weight: 650;
+}
+
+/* Redesigned Chatbot Shell & Sidebar Order (Create -> Medical History -> Chat History) */
+.chatbot-workspace-shell {
+  display: grid;
+  gap: 14px;
+}
+
+.chatbot-mobile-bar {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 18px;
+}
+
+.chatbot-mobile-history-drawer {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+}
+
+.chatbot-mobile-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.chatbot-shell-grid {
+  align-items: stretch;
+  grid-template-columns: 280px minmax(0, 1fr);
+}
+
+.chat-rail-create-box {
+  display: flex;
+}
+
+.chat-rail-create-btn {
+  width: 100%;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 13px;
+  font-weight: 650;
+}
+
+.chat-rail-medical-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 15px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--mb-ink);
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    transform 150ms ease;
+}
+
+.chat-rail-medical-btn:hover {
+  border-color: color-mix(in oklab, var(--mb-primary), transparent 48%);
+  background: color-mix(in oklab, var(--mb-selected), transparent 40%);
+}
+
+.chat-rail-medical-btn.active {
+  border-color: color-mix(in oklab, var(--mb-primary), transparent 36%);
+  background: var(--mb-selected);
+}
+
+.chat-rail-medical-badge {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 11px;
+  background: color-mix(in oklab, var(--mb-primary), transparent 86%);
+  color: var(--mb-primary-deep);
+}
+
+.chat-rail-medical-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.chat-rail-medical-text strong {
+  font-size: 13px;
+  font-weight: 680;
+}
+
+.chat-rail-medical-text span {
+  font-size: 11px;
+  color: var(--mb-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-rail-history-section {
+  display: grid;
+  gap: 8px;
+}
+
+.chat-rail-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 2px;
+}
+
+.chat-rail-history-head span:last-child {
+  font-size: 11px;
+  color: var(--mb-muted);
+}
+
+.chatbot-stage-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: min(78dvh, 720px);
+}
+
+.chatbot-stream-scroll {
+  flex: 1 1 auto;
+  min-height: 300px;
+  max-height: min(56dvh, 520px);
+}
+
+.chatbot-avatar-badge {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  margin-right: 6px;
+  border-radius: 7px;
+  background: color-mix(in oklab, var(--mb-primary), transparent 82%);
+  color: var(--mb-primary-deep);
+  font-size: 10.5px;
+  font-weight: 750;
+}
+
+.chat-inline-med-link,
+.chat-inline-med-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--mb-primary-deep);
+  font-size: 11.5px;
+  font-weight: 620;
+  cursor: pointer;
+  padding: 0;
+}
+
+.chat-inline-med-pill {
+  padding: 5px 10px;
+  border: 1px solid color-mix(in oklab, var(--mb-primary), transparent 68%);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--mb-selected), transparent 35%);
+}
+
+.chat-inline-med-link:hover,
+.chat-inline-med-pill:hover {
+  text-decoration: underline;
+}
+
+.chatbot-dock-composer {
+  margin-top: auto;
+}
+
+/* Medical History Intake Dossier */
+.medical-history-view {
+  display: grid;
+  gap: 16px;
+}
+
+.medical-history-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid color-mix(in oklab, var(--mb-primary), transparent 86%);
+}
+
+.medical-history-title-group {
+  display: grid;
+  gap: 5px;
+  max-width: 620px;
+}
+
+.medical-history-kicker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.medical-history-kicker-row .card-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.medical-source-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--mb-primary), transparent 88%);
+  color: var(--mb-primary-deep);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.medical-history-title-group h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.medical-history-title-group p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mb-muted);
+}
+
+.medical-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.medical-disclaimer-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: var(--mb-support);
+  border-color: var(--mb-support-border);
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--mb-ink);
+}
+
+.medical-disclaimer-banner svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--mb-primary-deep);
+}
+
+.medical-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.medical-kpi-card {
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: 15px;
+}
+
+.medical-kpi-card span {
+  font-size: 11px;
+  color: var(--mb-muted);
+}
+
+.medical-kpi-card strong {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--mb-primary-deep);
+}
+
+.medical-empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 36px 20px;
+  border-radius: 18px;
+  text-align: center;
+  color: var(--mb-muted);
+}
+
+.medical-empty-state h3 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--mb-ink);
+}
+
+.medical-empty-state p {
+  margin: 0;
+  max-width: 460px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.medical-sections-stack {
+  display: grid;
+  gap: 14px;
+}
+
+.medical-section-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+}
+
+.medical-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mb-primary-deep);
+}
+
+.medical-section-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 680;
+}
+
+.medical-hpi-copy {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--mb-ink);
+}
+
+.medical-bullet-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mb-ink);
+}
+
+.medical-muted-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mb-muted);
+}
+
+.medical-symptom-grid,
+.medical-consideration-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.medical-symptom-card,
+.medical-consideration-card,
+.medical-event-item,
+.medical-timeline-row {
+  display: grid;
+  gap: 8px;
+  padding: 13px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in oklab, var(--mb-primary), transparent 82%);
+  background: color-mix(in oklab, var(--card), transparent 24%);
+}
+
+.medical-symptom-top,
+.medical-consideration-top,
+.medical-event-top,
+.medical-timeline-meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.medical-symptom-category {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mb-muted);
+}
+
+.medical-symptom-top h4,
+.medical-consideration-top h4 {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--mb-ink);
+}
+
+.medical-severity-badge,
+.medical-priority-pill,
+.medical-event-tag {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 680;
+}
+
+.medical-severity-badge.is-severe,
+.medical-priority-pill.is-high {
+  background: color-mix(in oklab, var(--destructive), transparent 84%);
+  color: var(--destructive);
+}
+
+.medical-severity-badge.is-moderate,
+.medical-priority-pill.is-moderate {
+  background: oklch(0.92 0.075 78 / 0.72);
+  color: oklch(0.42 0.11 58);
+}
+
+.dark .medical-severity-badge.is-moderate,
+.dark .medical-priority-pill.is-moderate {
+  background: oklch(0.36 0.06 72 / 0.78);
+  color: oklch(0.88 0.08 78);
+}
+
+.medical-severity-badge.is-mild,
+.medical-priority-pill.is-explore,
+.medical-event-tag {
+  background: color-mix(in oklab, var(--mb-primary), transparent 86%);
+  color: var(--mb-primary-deep);
+}
+
+.medical-evidence-quote {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid color-mix(in oklab, var(--mb-primary), transparent 60%);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--mb-muted);
+}
+
+.medical-symptom-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--mb-muted);
+}
+
+.medical-event-list,
+.medical-timeline-list {
+  display: grid;
+  gap: 9px;
+}
+
+.medical-event-item p,
+.medical-consideration-card p,
+.medical-timeline-row p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--mb-ink);
+}
+
+.medical-event-item small,
+.medical-timeline-meta span {
+  font-size: 11.5px;
+  color: var(--mb-muted);
+}
+
+.medical-subblock {
+  display: grid;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in oklab, var(--mb-primary), transparent 88%);
+}
+
+.medical-subblock h4 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.medical-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.medical-mini-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: color-mix(in oklab, var(--mb-inset), var(--mb-primary) 10%);
+  color: var(--mb-ink);
+}
+
+.medical-questions-box {
+  display: grid;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed color-mix(in oklab, var(--mb-primary), transparent 80%);
+  font-size: 12px;
+}
+
+.medical-questions-box span {
+  font-weight: 650;
+  color: var(--mb-primary-deep);
+}
+
+.medical-questions-box ul {
+  margin: 0;
+  padding-left: 16px;
+  display: grid;
+  gap: 3px;
+  color: var(--mb-muted);
+}
+
+.medical-timeline-row {
+  text-decoration: none;
+  color: inherit;
+}
+
+.medical-timeline-row:hover {
+  border-color: color-mix(in oklab, var(--mb-primary), transparent 50%);
+}
+
+@media (max-width: 960px) {
+  .chatbot-mobile-bar {
+    display: flex;
+  }
+
+  .chatbot-shell-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chat-thread-rail {
+    display: none;
+  }
+
+  .chatbot-stage-panel {
+    min-height: 0;
+  }
+
+  .chatbot-stream-scroll {
+    min-height: 210px;
+    max-height: min(44dvh, 410px);
+  }
+
+  .medical-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .medical-symptom-grid,
+  .medical-consideration-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

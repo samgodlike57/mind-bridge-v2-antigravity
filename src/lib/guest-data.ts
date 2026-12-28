@@ -94,6 +94,7 @@ export const GUEST_DEMO_KEY = "mindbridge:demo:v1";
 export const GUEST_PALETTE_KEY = "mindbridge:palette:v1";
 export const GUEST_WINS_KEY = "mindbridge:wins:v1";
 export const GUEST_CALM_MOTION_KEY = "mindbridge:calm-motion:v1";
+export const GUEST_MEDICAL_AI_KEY = "mindbridge:medical-ai:v1";
 export const MINDBRIDGE_STORAGE_PREFIX = "mindbridge:";
 export const CURRENT_POLICY_VERSION = "2026-12-dpdp-v1";
 
@@ -551,4 +552,43 @@ export function clearMindBridgeData(storage: GuestStorage): number {
     }
   }
   return removed;
+}
+
+export interface StoredMedicalAiCache {
+  fingerprint: string;
+  patch: Record<string, unknown>;
+}
+
+export function readStoredMedicalAiCache(
+  storage: Pick<GuestStorage, "getItem">,
+): StoredMedicalAiCache | null {
+  try {
+    const raw = storage.getItem(GUEST_MEDICAL_AI_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      !isRecord(parsed) ||
+      typeof parsed["fingerprint"] !== "string" ||
+      !isRecord(parsed["patch"])
+    ) {
+      return null;
+    }
+    return {
+      fingerprint: parsed["fingerprint"],
+      patch: parsed["patch"],
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveStoredMedicalAiCache(
+  storage: Pick<GuestStorage, "setItem">,
+  cache: StoredMedicalAiCache,
+): void {
+  try {
+    storage.setItem(GUEST_MEDICAL_AI_KEY, JSON.stringify(cache));
+  } catch {
+    // ignore storage errors
+  }
 }

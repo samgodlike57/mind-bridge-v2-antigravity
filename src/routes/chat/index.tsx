@@ -4,6 +4,7 @@ import { MindBridgeLayout } from "@/components/mindbridge/layout";
 
 interface ChatSearch {
   starter?: string;
+  view?: "chat" | "medical-history";
 }
 
 export const Route = createFileRoute("/chat/")({
@@ -11,19 +12,21 @@ export const Route = createFileRoute("/chat/")({
     ...(typeof search["starter"] === "string" && search["starter"].trim().length > 0
       ? { starter: search["starter"] }
       : {}),
+    ...(search["view"] === "medical-history" ? { view: "medical-history" } : {}),
   }),
   head: () => ({
     meta: [
-      { title: "Reflect chat — MindBridge" },
+      { title: "MindBridge Chat & Medical History" },
       {
         name: "description",
         content:
-          "Private-first reflective chat in English or Hinglish with transparent editable memory.",
+          "Conversational therapist-friend chatbot with saved chat history and automatic medical intake history.",
       },
-      { property: "og:title", content: "Reflect chat — MindBridge" },
+      { property: "og:title", content: "MindBridge Chat & Medical History" },
       {
         property: "og:description",
-        content: "Start a separate reflection thread with its own saved URL.",
+        content:
+          "Chat privately and keep an auto-updated medical & symptom history for clinicians.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -33,10 +36,13 @@ export const Route = createFileRoute("/chat/")({
 });
 
 function ChatIndexPage() {
-  const { starter } = Route.useSearch();
+  const { starter, view } = Route.useSearch();
   return (
     <MindBridgeLayout active="chat">
-      <ChatWorkspace {...(starter ? { initialStarter: starter } : {})} />
+      <ChatWorkspace
+        {...(starter ? { initialStarter: starter } : {})}
+        {...(view ? { initialView: view } : {})}
+      />
     </MindBridgeLayout>
   );
 }
