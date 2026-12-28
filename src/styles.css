@@ -6762,3 +6762,106 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Focused Chat Tab Layout: Left side shows Chat History & Medical History only */
+.mindbridge-layout.is-chat-layout {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(1560px, calc(100% - 40px));
+  gap: 0;
+  padding-top: 20px;
+}
+
+.chat-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.chat-topbar-wordmark {
+  font-size: 21px;
+  line-height: 1;
+}
+
+.chat-topbar-home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  color: var(--mb-ink);
+  font-size: 12.5px;
+  font-weight: 640;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.chat-topbar-home-link:hover {
+  color: var(--mb-primary-deep);
+}
+
+.is-chat-layout .topbar {
+  margin-bottom: 18px;
+}
+
+.is-chat-layout .chatbot-shell-grid {
+  grid-template-columns: 296px minmax(0, 1fr);
+  gap: 20px;
+}
+
+.is-chat-layout .chat-thread-rail {
+  position: sticky;
+  top: 20px;
+  align-self: start;
+  max-height: calc(100dvh - 108px);
+  overflow-y: auto;
+}
+
+.is-chat-layout .chatbot-stage-panel {
+  min-height: min(82dvh, 780px);
+}
+
+.is-chat-layout .chatbot-stream-scroll {
+  max-height: min(60dvh, 580px);
+}
+
+.medical-kpi-card strong.medical-kpi-text {
+  font-size: 15.5px;
+  line-height: 1.25;
+}
+
+@media (max-width: 960px) {
+  .mindbridge-layout.is-chat-layout {
+    width: min(760px, calc(100% - 28px));
+    padding-top: 14px;
+  }
+
+  .is-chat-layout .chatbot-shell-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chat-topbar-wordmark {
+    font-size: 18px;
+  }
+
+  .chat-topbar-home-link span {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .mindbridge-layout.is-chat-layout {
+    width: min(100% - 20px, 520px);
+    padding-top: 12px;
+  }
+
+  .chat-topbar-left {
+    gap: 8px;
+  }
+
+  .chat-topbar-home-link {
+    min-height: 32px;
+    padding: 0 9px;
+  }
+}

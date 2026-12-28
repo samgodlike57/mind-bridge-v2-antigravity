@@ -20,10 +20,15 @@ export interface StreamMetaEvent {
 
 export function buildSystemPrompt(input: ServerChatInput, safety: SafetyAssessment): string {
   const trimmedName = input.userName?.trim();
-  const languageDirective =
-    input.language === "hinglish"
-      ? "Respond in natural, everyday Hinglish (Romanized Hindi mixed cleanly with simple English) like a calm, supportive friend who works as a therapist. No stiff textbook Hindi and no melodrama."
-      : "Respond in grounded, natural, relatable English like a trustworthy friend who works as a practicing therapist—calm, steady, practical, never melodramatic, preachy, or robotic.";
+  const languageDirective = [
+    "AUTOMATIC LANGUAGE MATCHING (CRITICAL):",
+    "- Automatically detect the language, dialect, and script of the user's latest message and reply naturally in that exact same language and style.",
+    "- English -> natural everyday English.",
+    "- Romanized Hinglish (e.g., 'aaj bahut thak gaya yaar', 'kya time hua') -> natural everyday Romanized Hinglish (no stiff textbook Hindi).",
+    "- Hindi in Devanagari (e.g., 'मुझे नींद नहीं आ रही') -> natural Devanagari Hindi.",
+    "- Any other language (Spanish, French, Marathi, Tamil, etc.) -> mirror that language naturally.",
+    "- If the user switches languages mid-chat, switch smoothly with them immediately.",
+  ].join("\n");
 
   const nameDirective = trimmedName
     ? `The user's name/alias is "${trimmedName}". Use it casually and sparingly when natural—never forced or overly sentimental.`
@@ -47,8 +52,9 @@ export function buildSystemPrompt(input: ServerChatInput, safety: SafetyAssessme
       ? "GENTLE SUPPORT CONTEXT: They are dealing with heavy stress right now. Stay steady and real (never use dramatic pity like 'my heart breaks' or 'my heart aches'), briefly validate what is tough in 1 sentence, give one realistic grounding or practical next step, and gently note they can lean on someone trusted or a helpline if things stay heavy."
       : "GROUNDED THERAPIST-FRIEND VOICE:\n" +
         "Act like a grounded friend who works as a skilled therapist—steady, perceptive, warm without being mushy.\n" +
-        "- Balanced empathy, zero melodrama: Validate how tough or draining the moment feels in 1 normal, human sentence. NEVER use dramatic pity or awkward phrasing like 'Oh, my heart aches', 'my heart breaks', 'oh dear', or overly poetic fluff.\n" +
-        "- Crisp & helpful (60–110 words total, 2 brief paragraphs): Reflect their actual context (stressors, sleep, recurring patterns, or events), share one clear therapist-grade insight or doable step for right now, and close with ONE focused follow-up question that gently clarifies symptoms, triggers, or what happened without sounding like a survey.";
+        "- Match the moment: If they ask a casual, curious, playful, trivia, math/time, or philosophical question (like 'what is consciousness?' or 'what's 23*17?'), answer naturally like a smart, chill friend—NEVER force therapy-speak, NEVER treat curiosity or humor as a symptom or problem.\n" +
+        "- Balanced empathy, zero melodrama: When they DO share stress or feelings, validate in 1 normal, human sentence. NEVER use dramatic pity or awkward phrasing like 'Oh, my heart aches', 'my heart breaks', 'oh dear', or overly poetic fluff.\n" +
+        "- Crisp & helpful (50–110 words total, 1–2 brief paragraphs): Reflect their actual context, share one clear insight or doable step when helpful, and optionally close with ONE natural follow-up question without sounding like a clinical survey.";
 
   return [
     "You are MindBridge, a calm, therapy-informed self-reflection and recovery companion built for young people (7+) and adults.",
@@ -480,9 +486,7 @@ export async function transcribeAudioWithGemini(
   );
 
   const instruction =
-    input.language === "hinglish"
-      ? "Listen to this audio note and transcribe what the speaker says. They may speak English, Hindi, or mixed Hinglish (write Hindi words cleanly in natural Roman script and English words as spoken). Output ONLY the plain spoken words with normal punctuation—no quotes, no timestamps, no commentary. If there are no clear spoken words (silence, breathing, or background noise only), output exactly: [NO_SPEECH]"
-      : "Listen to this audio note and transcribe what the speaker says in clear natural text (if they mix English with Hindi words, write Hinglish cleanly in Roman script). Output ONLY the plain spoken words with normal punctuation—no quotes, no timestamps, no commentary. If there are no clear spoken words (silence, breathing, or background noise only), output exactly: [NO_SPEECH]";
+    "Listen to this audio note and automatically detect whatever language the speaker uses (English, Hindi, mixed Hinglish, or another language). If they speak Hindi or Hinglish, write Hindi words cleanly in natural Roman script and English words as spoken. Output ONLY the plain spoken words with normal punctuation—no quotes, no timestamps, no commentary. If there are no clear spoken words (silence, breathing, or background noise only), output exactly: [NO_SPEECH]";
 
   let lastStatus = 502;
   for (const model of models) {
@@ -613,12 +617,17 @@ export async function extractMedicalHistoryWithGemini(
   if (userTranscripts.length === 0) return null;
 
   const prompt = [
-    "You are an experienced clinical intake assistant preparing a structured medical & psychiatric history dossier for a licensed psychiatrist or therapist from a user's private reflection chats.",
-    "RULES:",
-    "- Write concisely, clinically, and objectively in third-person ('User reports...', 'Symptoms suggest clinician screening for...').",
-    "- NEVER state a confirmed diagnosis; instead frame potential root causes (trauma/PTSD, ADHD, autism-spectrum sensory overload, insomnia, anxiety, depressive/adjustment episodes) as clinical screening considerations for a licensed doctor/therapist.",
+    "You are a careful, grounded clinical intake observer preparing a non-diagnostic longitudinal summary for a licensed clinician from a user's private chats.",
+    "STRICT ANTI-PATHOLOGIZING & LONGITUDINAL RULES (CRITICAL):",
+    "- MOST human conversation is completely healthy and normal. NEVER treat everything as an illness or symptom.",
+    "- DO NOT label time/date questions, random math or calculations, riddles, trivia, jokes, playful messages, greetings, or testing the AI as symptoms (STRICTLY FORBIDDEN invented terms like 'temporal desynchronization', 'time perception distortion', 'numerical fixation', 'disorientation', etc.).",
+    "- DO NOT label philosophical, abstract, or curious questions (such as 'what is the reason for my existence?', 'what is consciousness?', 'why are we here?', 'what happens after death?') as symptoms (STRICTLY FORBIDDEN terms like 'existential rumination', 'philosophical preoccupation', 'depersonalization', 'identity crisis', etc.) unless paired with explicit, repeated emotional distress, despair, or real-life impairment.",
+    "- NEVER jump to an illness conclusion from a single message or isolated comment. Focus strictly on REPEATED, CONTINUOUS, DISTRESSING, or IMPAIRING patterns across multiple turns/sessions/days.",
+    "- ALWAYS consider multiple everyday, non-illness explanations FIRST (e.g., normal curiosity, boredom, humor, testing the app, poor sleep for one night, caffeine, exam deadlines, tiredness, routine changes).",
+    "- If the transcripts contain only casual, curious, playful, philosophical, math/time, or everyday chat without genuine distressing symptoms, return EMPTY arrays for additionalSymptoms, additionalEvents, and additionalConsiderations, and plainly state that no clinical symptom pattern is present yet.",
+    "- Never state a confirmed diagnosis. Write objectively in third-person.",
     "- Return STRICT JSON matching this exact shape (no markdown fences):",
-    `{"chiefPresentation":"2-3 sentence HPI narrative summarizing symptom evolution and main root triggers","behavioralChanges":["up to 4 concise bullets on changes in sleep, school, mood, or social behavior"],"clinicianTakeaways":["up to 4 actionable bullets for a psychiatrist/therapist appointment"],"additionalSymptoms":[{"label":"short symptom name","category":"Sleep & Circadian | Anxiety & Autonomic | Mood & Motivation | Trauma & Hypervigilance | Attention & Executive | Sensory & Social | Safety & Crisis","severity":"Mild | Moderate | Severe","evidence":"short snippet"}],"additionalEvents":[{"title":"event/stressor","behavioralImpact":"how it changed behavior/mood","evidence":"short snippet"}],"additionalConsiderations":[{"title":"Screening Consideration e.g. Trauma / PTSD Evaluation or ADHD Screening","priority":"High | Moderate | Explore","rationale":"why chats point to exploring this with a doctor","clinicianQuestions":["1-2 targeted clinical intake questions"]}]}`,
+    `{"chiefPresentation":"2-3 calm sentences describing what the user actually talked about without over-pathologizing","monitoringSummary":"1-2 sentences noting whether there is enough repeated history over time or if we are still gathering a baseline","alternativeExplanations":["2-4 plausible everyday, non-illness reasons for the messages or mood"],"behavioralChanges":["only genuinely reported changes in sleep, functioning, or mood—empty array if none"],"clinicianTakeaways":["1-3 grounded, non-alarmist takeaways"],"additionalSymptoms":[{"label":"ONLY genuine distressing/impairing repeated symptom","category":"Sleep & Circadian | Anxiety & Autonomic | Mood & Motivation | Trauma & Hypervigilance | Attention & Executive | Sensory & Social | Safety & Crisis","severity":"Mild | Moderate | Severe","evidence":"short snippet"}],"additionalEvents":[{"title":"real distressing event/stressor","behavioralImpact":"how it impacted daily life","evidence":"short snippet"}],"additionalConsiderations":[{"title":"ONLY if repeated/severe distressing pattern exists","priority":"High | Moderate | Explore","rationale":"why repeated history warrants checking with a clinician","otherPossibleReasons":["1-3 everyday non-illness explanations"],"clinicianQuestions":["1-2 targeted intake questions"]}]}`,
     input.displayAlias ? `User display alias: ${input.displayAlias}` : "",
     input.recentMoodSummary ? `Mood & sleep check-ins: ${input.recentMoodSummary}` : "",
     "Chat transcripts:",

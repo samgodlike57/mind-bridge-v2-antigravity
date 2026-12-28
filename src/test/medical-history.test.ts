@@ -129,4 +129,95 @@ describe("longitudinal Medical History extraction & PDF generation", () => {
     expect(text).toContain("Clinician Intake Notice");
     expect(text).toContain("%%EOF");
   });
+
+  it("does not pathologize time, math calculations, or philosophical questions about existence/consciousness", () => {
+    const casualThreads: ChatThread[] = [
+      {
+        id: "t-casual",
+        title: "Random questions",
+        language: "en",
+        includeMoodContext: true,
+        createdAt: "2026-12-28T09:00:00.000Z",
+        updatedAt: "2026-12-28T09:05:00.000Z",
+        messages: [
+          {
+            id: "c-1",
+            role: "user",
+            content: "What time is it right now? Also what is 47 * 89 + 123?",
+            createdAt: "2026-12-28T09:01:00.000Z",
+          },
+          {
+            id: "c-2",
+            role: "user",
+            content: "What is the reason for my existence and what is consciousness?",
+            createdAt: "2026-12-28T09:02:00.000Z",
+          },
+        ],
+      },
+    ];
+
+    const base = extractMedicalHistoryFromChats(casualThreads);
+    expect(base.symptoms).toHaveLength(0);
+    expect(base.clinicalConsiderations).toHaveLength(0);
+    expect(base.monitoringStage).toBe("gathering-baseline");
+    expect(base.alternativeExplanations.length).toBeGreaterThan(0);
+
+    // Even if an AI patch returns over-pathologized jargon, mergeAiClinicalIntake filters it out.
+    const merged = mergeAiClinicalIntake(base, {
+      chiefPresentation: "User displayed temporal desynchronization and existential rumination.",
+      additionalSymptoms: [
+        { label: "Temporal desynchronization", severity: "Moderate", evidence: "Asked time" },
+        { label: "Existential rumination", severity: "Moderate", evidence: "Asked consciousness" },
+      ],
+      additionalConsiderations: [
+        {
+          title: "Philosophical preoccupation screening",
+          rationale: "Asked about meaning of life",
+        },
+      ],
+    });
+    expect(merged.symptoms).toHaveLength(0);
+    expect(merged.clinicalConsiderations).toHaveLength(0);
+    expect(merged.chiefPresentation.toLowerCase()).not.toContain("temporal desynchronization");
+    expect(merged.chiefPresentation.toLowerCase()).not.toContain("existential rumination");
+  });
+
+  it("holds off on clinical screening conclusions for a single isolated mild mention", () => {
+    const oneOff: ChatThread[] = [
+      {
+        id: "t-one",
+        title: "Tired night",
+        language: "en",
+        includeMoodContext: true,
+        createdAt: "2026-12-28T10:00:00.000Z",
+        updatedAt: "2026-12-28T10:01:00.000Z",
+        messages: [
+          {
+            id: "o-1",
+            role: "user",
+            content: "I didn't sleep well last night so I feel a bit tired today.",
+            createdAt: "2026-12-28T10:00:00.000Z",
+          },
+        ],
+      },
+    ];
+
+    const report = extractMedicalHistoryFromChats(oneOff);
+    expect(report.monitoringStage).toBe("gathering-baseline");
+    expect(report.clinicalConsiderations).toHaveLength(0);
+    expect(report.alternativeExplanations.length).toBeGreaterThan(0);
+  });
+
+  it("auto-detects English, Romanized Hinglish, and Devanagari Hindi accurately", async () => {
+    const { detectCompanionLanguage } = await import("@/lib/triage");
+    expect(detectCompanionLanguage("What is the main reason man feels tired?")).toBe("en");
+    expect(detectCompanionLanguage("Aaj dimag bahut noisy lag raha hai")).toBe("hinglish");
+    expect(detectCompanionLanguage("bhai kya time hua hai")).toBe("hinglish");
+    expect(detectCompanionLanguage("मुझे आज नींद नहीं आ रही")).toBe("hinglish");
+    expect(detectCompanionLanguage("What is 23 + 45?")).toBe("en");
+  });
+
+  it("uses v2 fingerprint prefix to invalidate old over-pathologized AI cache", () => {
+    expect(computeThreadsFingerprint(SAMPLE_THREADS).startsWith("v2:")).toBe(true);
+  });
 });

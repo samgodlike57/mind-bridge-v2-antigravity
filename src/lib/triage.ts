@@ -1,6 +1,177 @@
 export type SupportLevel = "green" | "yellow" | "red";
 export type CompanionLanguage = "en" | "hinglish";
 
+const DEVANAGARI_REGEX = /[\u0900-\u097F]/;
+
+// Distinct Romanized Hindi/Hinglish words (avoiding ambiguous English words like "main", "man", "par", "the").
+const STRONG_HINGLISH_WORDS = new Set([
+  "aaj",
+  "abhi",
+  "acha",
+  "accha",
+  "achha",
+  "agar",
+  "akela",
+  "akele",
+  "apna",
+  "apne",
+  "apni",
+  "aur",
+  "baad",
+  "baat",
+  "bahut",
+  "bata",
+  "batao",
+  "bechain",
+  "bhai",
+  "bilkul",
+  "bohot",
+  "bura",
+  "chahiye",
+  "chalo",
+  "darr",
+  "dekho",
+  "dimag",
+  "dost",
+  "gaya",
+  "gaye",
+  "gayi",
+  "ghabrahat",
+  "ghar",
+  "hain",
+  "himmat",
+  "hoon",
+  "hua",
+  "hue",
+  "hui",
+  "iska",
+  "iski",
+  "jab",
+  "jaise",
+  "jeene",
+  "jyada",
+  "kab",
+  "kahan",
+  "kaisa",
+  "kaise",
+  "kaisi",
+  "karna",
+  "karo",
+  "karu",
+  "karun",
+  "kaun",
+  "kitna",
+  "kitne",
+  "kitni",
+  "koi",
+  "kuch",
+  "kya",
+  "kyu",
+  "kyun",
+  "lekin",
+  "lag",
+  "laga",
+  "lage",
+  "lagi",
+  "magar",
+  "mann",
+  "marna",
+  "mein",
+  "mera",
+  "mere",
+  "meri",
+  "mujhe",
+  "nahi",
+  "neend",
+  "nhi",
+  "paas",
+  "padhai",
+  "pareshan",
+  "pehle",
+  "phir",
+  "raat",
+  "raha",
+  "rahe",
+  "rahi",
+  "rehna",
+  "saath",
+  "sab",
+  "samajh",
+  "samay",
+  "sirf",
+  "subah",
+  "sukoon",
+  "thak",
+  "thakan",
+  "theek",
+  "thik",
+  "thoda",
+  "thodi",
+  "udaas",
+  "udasi",
+  "uska",
+  "uski",
+  "wala",
+  "wali",
+  "waqt",
+  "woh",
+  "yaar",
+  "yeh",
+  "zaroori",
+  "zindagi",
+  "zyada",
+]);
+
+const SOFT_HINGLISH_WORDS = new Set([
+  "aap",
+  "bas",
+  "bhi",
+  "dil",
+  "fir",
+  "hai",
+  "ho",
+  "hu",
+  "hum",
+  "kal",
+  "kar",
+  "main",
+  "mat",
+  "par",
+  "sahi",
+  "tha",
+  "thi",
+  "tum",
+  "wo",
+  "ye",
+]);
+
+export function detectCompanionLanguage(
+  text: string,
+  fallback: CompanionLanguage = "en",
+): CompanionLanguage {
+  const trimmed = text.trim();
+  if (!trimmed) return fallback;
+  if (DEVANAGARI_REGEX.test(trimmed)) return "hinglish";
+
+  const tokens = trimmed
+    .toLowerCase()
+    .replace(/[^a-z\s']/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+
+  let score = 0;
+  for (const token of tokens) {
+    if (STRONG_HINGLISH_WORDS.has(token)) {
+      score += 2;
+    } else if (SOFT_HINGLISH_WORDS.has(token)) {
+      score += 1;
+    }
+    if (score >= 2) return "hinglish";
+  }
+
+  return "en";
+}
+
 export interface SafetyAssessment {
   level: SupportLevel;
   crisisDetected: boolean;

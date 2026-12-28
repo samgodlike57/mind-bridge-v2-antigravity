@@ -65,7 +65,7 @@ import {
   type AiClinicalSynthesisPatch,
   type MedicalHistoryReport,
 } from "@/lib/medical-history";
-import { assessTextSafety, type SafetyAssessment } from "@/lib/triage";
+import { assessTextSafety, detectCompanionLanguage, type SafetyAssessment } from "@/lib/triage";
 
 export interface MigrationSummary {
   checkIns: number;
@@ -718,6 +718,8 @@ export function MindBridgeProvider({ children }: { children: ReactNode }) {
         });
       }
 
+      const detectedLanguage = detectCompanionLanguage(trimmed, targetThread.language);
+
       const userMessage: ChatMessage = {
         id: crypto.randomUUID(),
         role: "user",
@@ -725,7 +727,7 @@ export function MindBridgeProvider({ children }: { children: ReactNode }) {
         createdAt: new Date().toISOString(),
       };
 
-      const quickSafety = assessTextSafety(trimmed, targetThread.language);
+      const quickSafety = assessTextSafety(trimmed, detectedLanguage);
 
       // Persist user message immediately (force non-demo write path)
       const now = new Date().toISOString();
@@ -750,7 +752,13 @@ export function MindBridgeProvider({ children }: { children: ReactNode }) {
         setCloudThreads((prev) =>
           prev.map((t) =>
             t.id === targetThread!.id
-              ? { ...t, title: nextTitle, updatedAt: now, messages: [...t.messages, userMessage] }
+              ? {
+                  ...t,
+                  title: nextTitle,
+                  language: detectedLanguage,
+                  updatedAt: now,
+                  messages: [...t.messages, userMessage],
+                }
               : t,
           ),
         );
@@ -765,6 +773,7 @@ export function MindBridgeProvider({ children }: { children: ReactNode }) {
         const updated = {
           ...existing,
           title: nextTitle,
+          language: detectedLanguage,
           updatedAt: now,
           messages: [...existing.messages, userMessage],
         };
@@ -815,7 +824,7 @@ export function MindBridgeProvider({ children }: { children: ReactNode }) {
             headers: { "content-type": "application/json" },
             signal: controller.signal,
             body: JSON.stringify({
-              language: targetThread!.language,
+              language: detectedLanguage,
               messages: conversationWindow,
               memoryFacts: currentFacts,
               ...(recentMoodSummary ? { recentMoodSummary } : {}),
@@ -1366,17 +1375,22 @@ export function MindBridgeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isReady || demoMode || chatStream?.isStreaming) return;
     if (baseMedicalHistory.analyzedMessageCount === 0) return;
+    // Wait until there is enough ongoing history to watch for patterns instead of concluding instantaneously.
+    if (baseMedicalHistory.analyzedMessageCount < 3 && baseMedicalHistory.symptoms.length === 0) {
+      return;
+    }
     const fp = baseMedicalHistory.sourceFingerprint;
     if (storedMedicalAi?.fingerprint === fp || medicalAiRequestedRef.current === fp) {
       return;
     }
     const timer = window.setTimeout(() => {
       void refreshMedicalHistory(false);
-    }, 900);
+    }, 1400);
     return () => window.clearTimeout(timer);
   }, [
     baseMedicalHistory.analyzedMessageCount,
     baseMedicalHistory.sourceFingerprint,
+    baseMedicalHistory.symptoms.length,
     chatStream?.isStreaming,
     demoMode,
     isReady,

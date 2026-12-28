@@ -570,17 +570,22 @@ export function generateMedicalHistoryPdfBytes(options: MedicalHistoryPdfOptions
     options.isDemoData ? "warn" : "neutral",
   );
 
-  canvas.drawSectionTitle("Clinical Overview (History of Present Illness)");
+  canvas.drawSectionTitle("Observation Status & Overview");
   canvas.drawKeyValueRow([
     { label: "Chats Analyzed", value: String(report.analyzedThreadCount) },
     { label: "User Messages", value: String(report.analyzedMessageCount) },
-    { label: "Symptoms Tracked", value: String(report.symptoms.length) },
-    { label: "Events / Triggers", value: String(report.eventsAndTriggers.length) },
+    { label: "Active Days", value: String(report.distinctDayCount) },
+    { label: "Signals Watching", value: String(report.symptoms.length) },
   ]);
-  canvas.drawBulletList([report.chiefPresentation]);
+  canvas.drawBulletList([report.monitoringSummary, report.chiefPresentation]);
+
+  if (report.alternativeExplanations.length > 0) {
+    canvas.drawSectionTitle("Other Everyday / Non-Illness Explanations to Consider");
+    canvas.drawBulletList(report.alternativeExplanations);
+  }
 
   if (report.symptoms.length > 0) {
-    canvas.drawSectionTitle("Extracted Symptoms & Severity");
+    canvas.drawSectionTitle("Observed Signals & Severity");
     canvas.drawBulletList(
       report.symptoms.map(
         (sym) =>
@@ -590,7 +595,7 @@ export function generateMedicalHistoryPdfBytes(options: MedicalHistoryPdfOptions
   }
 
   if (report.eventsAndTriggers.length > 0) {
-    canvas.drawSectionTitle("Contributing Events, Trauma Context & Behavioral Shifts");
+    canvas.drawSectionTitle("Contributing Events, Context & Behavioral Shifts");
     canvas.drawBulletList(
       report.eventsAndTriggers.map(
         (ev) =>
@@ -608,7 +613,12 @@ export function generateMedicalHistoryPdfBytes(options: MedicalHistoryPdfOptions
     canvas.drawSectionTitle("Differential Screening Considerations for Clinician Evaluation");
     canvas.drawBulletList(
       report.clinicalConsiderations.map(
-        (con) => `[${con.priority} Priority] ${con.title}: ${con.rationale}`,
+        (con) =>
+          `[${con.evidenceBasis} | ${con.priority} Priority] ${con.title}: ${con.rationale}${
+            con.otherPossibleReasons.length > 0
+              ? ` | Non-illness factors: ${con.otherPossibleReasons.join("; ")}`
+              : ""
+          }`,
       ),
     );
   }

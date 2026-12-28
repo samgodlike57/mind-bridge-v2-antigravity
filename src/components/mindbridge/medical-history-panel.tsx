@@ -29,17 +29,33 @@ interface MedicalHistoryPanelProps {
   onStartNewChat: () => void;
 }
 
+function formatMonitoringStageLabel(stage: MedicalHistoryReport["monitoringStage"]): string {
+  if (stage === "sustained-patterns") return "Repeated Patterns";
+  if (stage === "watching-patterns") return "Monitoring Over Time";
+  return "Gathering Baseline";
+}
+
 function formatMedicalHistoryPlainText(report: MedicalHistoryReport): string {
   const lines: string[] = [
-    "MINDBRIDGE — CLINICIAN INTAKE & MEDICAL HISTORY SUMMARY (NON-DIAGNOSTIC)",
-    `Updated: ${new Date(report.updatedAt).toLocaleString()} | Chats analyzed: ${report.analyzedThreadCount} | Messages: ${report.analyzedMessageCount}`,
+    "MINDBRIDGE — LONGITUDINAL OBSERVATION & MEDICAL HISTORY SUMMARY (NON-DIAGNOSTIC)",
+    `Updated: ${new Date(report.updatedAt).toLocaleString()} | Status: ${formatMonitoringStageLabel(report.monitoringStage)} | Chats: ${report.analyzedThreadCount} | Messages: ${report.analyzedMessageCount} | Days: ${report.distinctDayCount}`,
     "",
-    "CLINICAL OVERVIEW (HPI):",
+    "MONITORING STATUS:",
+    report.monitoringSummary,
+    "",
+    "OVERVIEW:",
     report.chiefPresentation,
   ];
 
+  if (report.alternativeExplanations.length > 0) {
+    lines.push("", "OTHER POSSIBLE EVERYDAY / NON-ILLNESS REASONS:");
+    for (const alt of report.alternativeExplanations) {
+      lines.push(`- ${alt}`);
+    }
+  }
+
   if (report.symptoms.length > 0) {
-    lines.push("", "EXTRACTED SYMPTOMS & SEVERITY:");
+    lines.push("", "TRACKED SIGNALS & SEVERITY:");
     for (const s of report.symptoms) {
       lines.push(
         `- [${s.severity}] ${s.label} (${s.category}, ${s.mentions}x) — "${s.latestEvidence}"`,
@@ -48,14 +64,14 @@ function formatMedicalHistoryPlainText(report: MedicalHistoryReport): string {
   }
 
   if (report.eventsAndTriggers.length > 0) {
-    lines.push("", "REPORTED EVENTS, TRAUMA CONTEXT & TRIGGERS:");
+    lines.push("", "REPORTED EVENTS, CONTEXT & TRIGGERS:");
     for (const ev of report.eventsAndTriggers) {
       lines.push(`- ${ev.title}: ${ev.behavioralImpact} ("${ev.evidence}")`);
     }
   }
 
   if (report.behavioralChanges.length > 0) {
-    lines.push("", "BEHAVIORAL & FUNCTIONING CHANGES:");
+    lines.push("", "OBSERVED CHANGES OVER TIME:");
     for (const b of report.behavioralChanges) {
       lines.push(`- ${b}`);
     }
@@ -64,7 +80,7 @@ function formatMedicalHistoryPlainText(report: MedicalHistoryReport): string {
   if (report.clinicalConsiderations.length > 0) {
     lines.push("", "DIFFERENTIAL SCREENING CONSIDERATIONS (FOR CLINICIAN EVALUATION):");
     for (const c of report.clinicalConsiderations) {
-      lines.push(`- [${c.priority} Priority] ${c.title}: ${c.rationale}`);
+      lines.push(`- [${c.evidenceBasis} · ${c.priority} Priority] ${c.title}: ${c.rationale}`);
     }
   }
 
@@ -116,6 +132,7 @@ export function MedicalHistoryPanel({
   }
 
   const hasData = report.analyzedMessageCount > 0;
+  const stageLabel = formatMonitoringStageLabel(report.monitoringStage);
 
   return (
     <div className="medical-history-view">
@@ -123,19 +140,18 @@ export function MedicalHistoryPanel({
         <div className="medical-history-title-group">
           <div className="medical-history-kicker-row">
             <span className="card-kicker">
-              <Stethoscope size={12} /> PSYCHIATRIST / THERAPIST INTAKE DOSSIER
+              <Stethoscope size={12} /> LONGITUDINAL OBSERVATION &amp; INTAKE NOTES
             </span>
             <span className="medical-source-pill">
-              {report.synthesisSource === "gemini-clinical-intake"
-                ? "AI + Pattern Synthesis · Live"
-                : "Auto-Updated from Chats"}
+              {stageLabel}
+              {report.synthesisSource === "gemini-clinical-intake" ? " · AI Reviewed" : ""}
             </span>
           </div>
-          <h2>Medical History &amp; Symptom Profile</h2>
+          <h2>Medical History &amp; Pattern Tracker</h2>
           <p>
-            Automatically extracts reported symptoms, severity, traumatic or stressful life events,
-            and behavioral shifts across every chat so you can share a clear history with a doctor
-            or therapist.
+            Watches ongoing responses over time instead of jumping to conclusions from a single
+            message. Everyday questions, curiosity, math, and philosophy are not treated as
+            symptoms—only repeated, distressing patterns are highlighted for clinician review.
           </p>
         </div>
 
@@ -175,44 +191,41 @@ export function MedicalHistoryPanel({
       <div className="medical-disclaimer-banner glass-inset" role="note">
         <ShieldAlert size={16} />
         <span>
-          <strong>Clinician Intake Summary (Non-Diagnostic):</strong> Organizes patterns described
-          in your conversations to assist a licensed psychiatrist or therapist. Potential conditions
-          listed below are screening indicators for professional evaluation, not a formal diagnosis.
+          <strong>Observation Over Time (Non-Diagnostic):</strong> Most everyday thoughts and
+          questions are completely normal. This view monitors repeated behavior across sessions and
+          weighs non-illness explanations first—only a licensed professional can diagnose.
         </span>
       </div>
 
       <div className="medical-kpi-grid">
         <div className="medical-kpi-card glass-inset">
-          <span>Chats Analyzed</span>
-          <strong>{report.analyzedThreadCount}</strong>
+          <span>Monitoring Status</span>
+          <strong className="medical-kpi-text">{stageLabel}</strong>
         </div>
         <div className="medical-kpi-card glass-inset">
-          <span>Symptoms Noted</span>
-          <strong>{report.symptoms.length}</strong>
-        </div>
-        <div className="medical-kpi-card glass-inset">
-          <span>Events / Triggers</span>
-          <strong>{report.eventsAndTriggers.length}</strong>
-        </div>
-        <div className="medical-kpi-card glass-inset">
-          <span>Last Updated</span>
+          <span>Chats / Days</span>
           <strong>
-            {new Date(report.updatedAt).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
+            {report.analyzedThreadCount} / {report.distinctDayCount}
           </strong>
+        </div>
+        <div className="medical-kpi-card glass-inset">
+          <span>Messages Observed</span>
+          <strong>{report.analyzedMessageCount}</strong>
+        </div>
+        <div className="medical-kpi-card glass-inset">
+          <span>Signals Watching</span>
+          <strong>{report.symptoms.length}</strong>
         </div>
       </div>
 
       {!hasData ? (
         <div className="medical-empty-state glass-inset">
           <FileHeart size={28} />
-          <h3>Your medical history updates automatically as you chat</h3>
+          <h3>Your pattern tracker builds calmly over time</h3>
           <p>
-            Start talking with MindBridge about your sleep, stress, mood, focus, or any difficult
-            event. Every session updates your symptom severity, triggers, and therapist-ready report
-            here automatically.
+            Chat naturally about whatever is on your mind—everyday questions, life, sleep, or
+            stress. MindBridge waits to observe repeated themes across conversations and considers
+            non-illness explanations before surfacing anything for clinician review.
           </p>
           <Button type="button" onClick={onStartNewChat}>
             <Sparkles size={15} /> Start your first chat
@@ -223,27 +236,41 @@ export function MedicalHistoryPanel({
           <section className="medical-section-card glass-inset" aria-label="Clinical overview">
             <div className="medical-section-head">
               <Activity size={16} />
-              <h3>Clinical Summary (History of Present Illness)</h3>
+              <h3>Overview &amp; Monitoring Progress</h3>
             </div>
-            <p className="medical-hpi-copy">{report.chiefPresentation}</p>
+            <p className="medical-hpi-copy">{report.monitoringSummary}</p>
+            <p className="medical-muted-note">{report.chiefPresentation}</p>
+            {report.alternativeExplanations.length > 0 && (
+              <div className="medical-subblock">
+                <h4>Other Possible Everyday (Non-Illness) Reasons</h4>
+                <ul className="medical-bullet-list">
+                  {report.alternativeExplanations.map((alt) => (
+                    <li key={alt}>{alt}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {report.clinicianTakeaways.length > 0 && (
-              <ul className="medical-bullet-list">
-                {report.clinicianTakeaways.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
+              <div className="medical-subblock">
+                <h4>Notes to Keep in Mind</h4>
+                <ul className="medical-bullet-list">
+                  {report.clinicianTakeaways.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
             )}
           </section>
 
-          <section className="medical-section-card glass-inset" aria-label="Extracted symptoms">
+          <section className="medical-section-card glass-inset" aria-label="Tracked signals">
             <div className="medical-section-head">
               <AlertCircle size={16} />
-              <h3>Reported Symptoms &amp; Severity ({report.symptoms.length})</h3>
+              <h3>Observed Signals Being Watched ({report.symptoms.length})</h3>
             </div>
             {report.symptoms.length === 0 ? (
               <p className="medical-muted-note">
-                No specific clinical symptom clusters extracted yet—keep chatting normally and this
-                matrix updates automatically.
+                No distressing or recurring symptom patterns observed. Everyday chat, curiosity,
+                random math/time checks, and philosophical questions are intentionally excluded.
               </p>
             ) : (
               <div className="medical-symptom-grid">
@@ -318,25 +345,38 @@ export function MedicalHistoryPanel({
           >
             <div className="medical-section-head">
               <Stethoscope size={16} />
-              <h3>Potential Differential Considerations (For Therapist / Psychiatrist Review)</h3>
+              <h3>Patterns to Explore With a Professional (Only When Persistent)</h3>
             </div>
             {report.clinicalConsiderations.length === 0 ? (
               <p className="medical-muted-note">
-                No specific screening clusters triggered yet. As more chats accumulate, patterns
-                such as insomnia, anxiety, trauma/PTSD, ADHD, or sensory overload will be organized
-                here.
+                Nothing flagged for clinician screening right now. MindBridge waits to see repeated,
+                distressing patterns across time and rules out normal everyday questions before
+                raising any consideration.
               </p>
             ) : (
               <div className="medical-consideration-grid">
                 {report.clinicalConsiderations.map((con) => (
                   <article key={con.id} className="medical-consideration-card">
                     <div className="medical-consideration-top">
-                      <h4>{con.title}</h4>
+                      <div>
+                        <span className="medical-symptom-category">{con.evidenceBasis}</span>
+                        <h4>{con.title}</h4>
+                      </div>
                       <span className={`medical-priority-pill is-${con.priority.toLowerCase()}`}>
                         {con.priority} priority
                       </span>
                     </div>
                     <p>{con.rationale}</p>
+                    {con.otherPossibleReasons.length > 0 && (
+                      <div className="medical-questions-box">
+                        <span>Other everyday / non-illness possibilities:</span>
+                        <ul>
+                          {con.otherPossibleReasons.map((reason) => (
+                            <li key={reason}>{reason}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                     {con.matchingSignals.length > 0 && (
                       <div className="medical-chip-row">
                         {con.matchingSignals.map((sig) => (

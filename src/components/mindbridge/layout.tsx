@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import {
+  ArrowLeft,
   ArrowRight,
   Brain,
   ChevronRight,
@@ -226,65 +227,92 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
       <div className="ambient-orb ambient-orb-one" aria-hidden="true" />
       <div className="ambient-orb ambient-orb-two" aria-hidden="true" />
 
-      <div className="mindbridge-layout">
-        <aside className="mindbridge-sidebar glass-panel">
-          <Link className="brand-wordmark" to="/" aria-label="MindBridge home">
-            mindbridge<span className="brand-period">.</span>
-          </Link>
-          <p className="sidebar-caption">A softer place to land</p>
+      <div className={`mindbridge-layout${active === "chat" ? " is-chat-layout" : ""}`}>
+        {active !== "chat" && (
+          <aside className="mindbridge-sidebar glass-panel">
+            <Link className="brand-wordmark" to="/" aria-label="MindBridge home">
+              mindbridge<span className="brand-period">.</span>
+            </Link>
+            <p className="sidebar-caption">A softer place to land</p>
 
-          <div className="sidebar-section-label">YOUR SPACE</div>
-          <nav className="side-nav" aria-label="Main navigation">
-            {navigation.map((item) => {
-              const Icon = item.icon;
-              const isActive = active === item.id;
-              return (
-                <Link
-                  key={item.id}
-                  className={`side-nav-link${isActive ? " active" : ""}`}
-                  to={item.to}
-                  aria-current={isActive ? "page" : undefined}
-                >
-                  <Icon size={18} strokeWidth={1.8} />
-                  <span>{item.label}</span>
-                  {isActive && <ChevronRight className="side-nav-chevron" size={15} />}
-                </Link>
-              );
-            })}
-          </nav>
+            <div className="sidebar-section-label">YOUR SPACE</div>
+            <nav className="side-nav" aria-label="Main navigation">
+              {navigation.map((item) => {
+                const Icon = item.icon;
+                const isActive = active === item.id;
+                return (
+                  <Link
+                    key={item.id}
+                    className={`side-nav-link${isActive ? " active" : ""}`}
+                    to={item.to}
+                    aria-current={isActive ? "page" : undefined}
+                  >
+                    <Icon size={18} strokeWidth={1.8} />
+                    <span>{item.label}</span>
+                    {isActive && <ChevronRight className="side-nav-chevron" size={15} />}
+                  </Link>
+                );
+              })}
+            </nav>
 
-          <div className="sidebar-note glass-inset">
-            <div className="sidebar-note-icon">
-              <LockKeyhole size={17} />
+            <div className="sidebar-note glass-inset">
+              <div className="sidebar-note-icon">
+                <LockKeyhole size={17} />
+              </div>
+              <p>
+                Your thoughts are yours. Stay browser-only or switch to an optional account anytime.
+              </p>
             </div>
-            <p>
-              Your thoughts are yours. Stay browser-only or switch to an optional account anytime.
-            </p>
-          </div>
 
-          <button
-            type="button"
-            className={`sidebar-sample-btn${demoMode ? " active" : ""}`}
-            aria-pressed={demoMode}
-            onClick={() => toggleDemoMode()}
-          >
-            <FlaskConical size={14} />
-            <span>{demoMode ? "Sample preview: On" : "Try sample data"}</span>
-          </button>
+            <button
+              type="button"
+              className={`sidebar-sample-btn${demoMode ? " active" : ""}`}
+              aria-pressed={demoMode}
+              onClick={() => toggleDemoMode()}
+            >
+              <FlaskConical size={14} />
+              <span>{demoMode ? "Sample preview: On" : "Try sample data"}</span>
+            </button>
 
-          <div className="sidebar-bottom">
-            <span className={`preview-dot${demoMode ? " demo" : ""}`} /> {statusLabel}
-          </div>
-        </aside>
+            <div className="sidebar-bottom">
+              <span className={`preview-dot${demoMode ? " demo" : ""}`} /> {statusLabel}
+            </div>
+          </aside>
+        )}
 
         <main className="mindbridge-main">
           <header className="topbar">
-            <Link className="mobile-wordmark" to="/" aria-label="MindBridge home">
-              mindbridge<span className="brand-period">.</span>
-            </Link>
-            <div className="preview-tag">
-              <span className={`preview-dot${demoMode ? " demo" : ""}`} /> {statusLabel}
-            </div>
+            {active === "chat" ? (
+              <div className="chat-topbar-left">
+                <Link
+                  className="brand-wordmark chat-topbar-wordmark"
+                  to="/"
+                  aria-label="MindBridge home"
+                >
+                  mindbridge<span className="brand-period">.</span>
+                </Link>
+                <Link
+                  to="/"
+                  className="chat-topbar-home-link glass-button"
+                  aria-label="Back to Home"
+                >
+                  <ArrowLeft size={14} />
+                  <span>Home</span>
+                </Link>
+                <div className="preview-tag">
+                  <span className={`preview-dot${demoMode ? " demo" : ""}`} /> {statusLabel}
+                </div>
+              </div>
+            ) : (
+              <>
+                <Link className="mobile-wordmark" to="/" aria-label="MindBridge home">
+                  mindbridge<span className="brand-period">.</span>
+                </Link>
+                <div className="preview-tag">
+                  <span className={`preview-dot${demoMode ? " demo" : ""}`} /> {statusLabel}
+                </div>
+              </>
+            )}
             <div className="topbar-actions">
               <button
                 type="button"

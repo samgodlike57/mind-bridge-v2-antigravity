@@ -40,12 +40,16 @@ export interface ExtractedEventTrigger {
   notedAt: string;
 }
 
+export type MonitoringStage = "gathering-baseline" | "watching-patterns" | "sustained-patterns";
+
 export interface ClinicalScreeningConsideration {
   id: string;
   title: string;
   priority: "High" | "Moderate" | "Explore";
+  evidenceBasis: "Emerging observation" | "Repeated pattern";
   matchingSignals: string[];
   linkedEvents: string[];
+  otherPossibleReasons: string[];
   rationale: string;
   clinicianQuestions: string[];
 }
@@ -64,8 +68,12 @@ export interface MedicalHistoryReport {
   sourceFingerprint: string;
   analyzedThreadCount: number;
   analyzedMessageCount: number;
+  distinctDayCount: number;
+  monitoringStage: MonitoringStage;
+  monitoringSummary: string;
   synthesisSource: "local-clinical-parser" | "gemini-clinical-intake";
   chiefPresentation: string;
+  alternativeExplanations: string[];
   behavioralChanges: string[];
   symptoms: ExtractedSymptomRecord[];
   eventsAndTriggers: ExtractedEventTrigger[];
@@ -76,6 +84,8 @@ export interface MedicalHistoryReport {
 
 export interface AiClinicalSynthesisPatch {
   chiefPresentation?: string;
+  monitoringSummary?: string;
+  alternativeExplanations?: string[];
   behavioralChanges?: string[];
   clinicianTakeaways?: string[];
   additionalSymptoms?: {
@@ -93,6 +103,7 @@ export interface AiClinicalSynthesisPatch {
     title: string;
     priority?: "High" | "Moderate" | "Explore";
     rationale: string;
+    otherPossibleReasons?: string[];
     clinicianQuestions?: string[];
   }[];
 }
@@ -140,7 +151,7 @@ const SYMPTOM_RULES: readonly SymptomRule[] = [
     label: "Racing Thoughts, Panic & Autonomic Anxiety",
     category: "Anxiety & Autonomic",
     regex:
-      /\b(anxiet|anxious|panic|heart (?:is |was |keeps |started )?racing|chest (?:is |was |feels )?tight|short of breath|dizzy|shaking|trembling|overthinking|spiral|racing thoughts|mind (?:is |keeps )?racing|ghabrahat|bechain|fear|terrified|judg(?:ing|ed)|dread|darr)\b/i,
+      /\b(anxiet|anxious|panic(?:ky|king| attack)?|heart (?:is |was |keeps |started )?racing|chest (?:is |was |feels )?tight|short of breath|dizzy|shaking|trembling|overthinking|spiral(?:ing|ling)?|racing thoughts|mind (?:is |keeps )?racing|ghabrahat|bechain|terrified|constant(?:ly)? dread|feeling dread|darr lag)\b/i,
     severeHintRegex: /\b(non-?stop|panic attack|can'?t breathe|every day|paralyz)\b/i,
     baseWeight: 2,
   },
@@ -273,15 +284,34 @@ function scoreSeverity(
   if (hasOnlyMildCue) {
     return "Mild";
   }
-  if (mentions >= 2 || threadCount >= 2 || baseWeight >= 2) {
+  // Single non-severe mention stays Mild while we keep watching for repetition over time.
+  if (mentions >= 2 || threadCount >= 2) {
     return "Moderate";
   }
   return "Mild";
 }
 
+// Reject invented or over-pathologizing jargon for everyday curiosity, philosophy, time, or math chats.
+const OVER_PATHOLOGIZED_LABEL_REGEX =
+  /\b(temporal\s+desynchron|time\s+perception|circadian\s+confusion|chronobiolog|existential\s+rumination|existential\s+crisis|philosoph|numerical\s+fixation|math(?:ematical)?\s+fixation|calculat|arithmoman|disorient|reality\s+testing|magical\s+thinking|absurd|delusion|psychos|schizo|personality\s+disorder|identity\s+disturbance|depersonali|dereali|intellectualiz|hyper-?curiosity|meta-?cogniti)\b/i;
+
+function isOverPathologizedLabel(label: string): boolean {
+  return OVER_PATHOLOGIZED_LABEL_REGEX.test(label);
+}
+
+function isRepeatedOrExplicitlySevere(
+  sym: ExtractedSymptomRecord | undefined,
+  extraStrongCue = false,
+): boolean {
+  if (!sym) return false;
+  if (sym.severity === "Severe") return true;
+  if (sym.mentions >= 2 || sym.threadIds.length >= 2) return true;
+  return extraStrongCue;
+}
+
 export function computeThreadsFingerprint(threads: readonly ChatThread[]): string {
-  if (threads.length === 0) return "empty:0";
-  return threads
+  if (threads.length === 0) return "v2:empty:0";
+  const body = threads
     .map((t) => {
       const userCount = t.messages.filter((m) => m.role === "user").length;
       const totalChars = t.messages.reduce((sum, m) => sum + m.content.length, 0);
@@ -289,6 +319,7 @@ export function computeThreadsFingerprint(threads: readonly ChatThread[]): strin
     })
     .sort()
     .join("|");
+  return `v2:${body}`;
 }
 
 export function extractMedicalHistoryFromChats(
@@ -307,6 +338,7 @@ export function extractMedicalHistoryFromChats(
   );
 
   let totalUserMessages = 0;
+  const distinctDays = new Set<string>();
   const symptomAcc = new Map<
     string,
     {
@@ -335,6 +367,8 @@ export function extractMedicalHistoryFromChats(
 
     for (const msg of userMessages) {
       const text = msg.content.trim();
+      const dayKey = msg.createdAt.slice(0, 10);
+      if (dayKey) distinctDays.add(dayKey);
       const safety = assessTextSafety(text, thread.language);
 
       for (const rule of SYMPTOM_RULES) {
@@ -435,28 +469,57 @@ export function extractMedicalHistoryFromChats(
     (a, b) => Date.parse(b.notedAt) - Date.parse(a.notedAt),
   );
 
+  const analyzedThreadCount = orderedThreads.filter((t) =>
+    t.messages.some((m) => m.role === "user"),
+  ).length;
+  const distinctDayCount = distinctDays.size;
+
   const hasSymptom = (id: string) => symptoms.find((s) => s.id === id);
   const hasEvent = (id: string) => eventsAndTriggers.find((e) => e.id === id);
+
+  const hasRepeatedSignals = symptoms.some(
+    (s) => s.mentions >= 2 || s.threadIds.length >= 2 || s.severity === "Severe",
+  );
+  const monitoringStage: MonitoringStage =
+    totalUserMessages === 0 || (totalUserMessages < 4 && !hasRepeatedSignals)
+      ? "gathering-baseline"
+      : hasRepeatedSignals && (distinctDayCount >= 2 || analyzedThreadCount >= 2)
+        ? "sustained-patterns"
+        : "watching-patterns";
 
   const clinicalConsiderations: ClinicalScreeningConsideration[] = [];
 
   const traumaSym = hasSymptom("trauma-hypervigilance");
   const traumaEvent = hasEvent("event-trauma") ?? hasEvent("event-bullying");
-  if (traumaSym || (traumaEvent && (hasSymptom("panic-anxiety") || hasSymptom("insomnia-sleep")))) {
+  if (
+    isRepeatedOrExplicitlySevere(traumaSym) ||
+    (traumaEvent &&
+      (isRepeatedOrExplicitlySevere(hasSymptom("panic-anxiety")) ||
+        isRepeatedOrExplicitlySevere(hasSymptom("insomnia-sleep"))))
+  ) {
     clinicalConsiderations.push({
       id: "consider-ptsd",
       title: "Trauma / Post-Traumatic Stress (PTSD) Evaluation",
       priority:
         traumaSym?.severity === "Severe" || (traumaSym && traumaEvent) ? "High" : "Moderate",
+      evidenceBasis:
+        traumaSym && (traumaSym.mentions >= 2 || traumaSym.threadIds.length >= 2)
+          ? "Repeated pattern"
+          : "Emerging observation",
       matchingSignals: [
         ...(traumaSym ? [traumaSym.label] : []),
         ...(hasSymptom("insomnia-sleep") ? ["Sleep disturbance / nightmares"] : []),
         ...(hasSymptom("panic-anxiety") ? ["Autonomic hyperarousal"] : []),
       ],
       linkedEvents: traumaEvent ? [traumaEvent.title] : [],
+      otherPossibleReasons: [
+        "Normal acute stress reaction shortly after a frightening event",
+        "Temporary sleep disruption amplifying daytime jumpiness",
+        "General life pressure unrelated to a lasting trauma disorder",
+      ],
       rationale: traumaEvent
-        ? `Conversation history links distressing event exposure (${traumaEvent.title.toLowerCase()}) with ${traumaSym ? "flashbacks/hypervigilance" : "heightened anxiety and sleep loss"}. Recommend trauma-informed clinician screening.`
-        : "User messages reference trauma-related hypervigilance, nightmares, or intrusive recall. Warranted for structured PTSD screening with a licensed clinician.",
+        ? `Conversation history links distressing event exposure (${traumaEvent.title.toLowerCase()}) with ${traumaSym ? "flashbacks/hypervigilance" : "heightened anxiety and sleep loss"}. Recommend discussing duration and recovery trajectory with a trauma-informed clinician.`
+        : "Messages reference trauma-related hypervigilance, nightmares, or intrusive recall. A clinician can evaluate whether these persist over time or represent a temporary stress response.",
       clinicianQuestions: [
         "When did the distressing event occur, and do specific cues trigger sudden physical panic or intrusive recall?",
         "Are nightmares, avoidance of reminders, or feeling constantly on guard interfering with daily classes or sleep?",
@@ -465,17 +528,32 @@ export function extractMedicalHistoryFromChats(
   }
 
   const insomniaSym = hasSymptom("insomnia-sleep");
-  if (insomniaSym) {
+  const hasMultipleThreadsWithSignals = analyzedThreadCount >= 2 && symptoms.length >= 2;
+  if (
+    isRepeatedOrExplicitlySevere(
+      insomniaSym,
+      hasMultipleThreadsWithSignals && insomniaSym !== undefined,
+    )
+  ) {
     clinicalConsiderations.push({
       id: "consider-insomnia",
       title: "Insomnia / Circadian Sleep-Wake Evaluation",
-      priority: insomniaSym.severity === "Severe" ? "High" : "Moderate",
+      priority: insomniaSym!.severity === "Severe" ? "High" : "Moderate",
+      evidenceBasis:
+        insomniaSym!.mentions >= 2 || insomniaSym!.threadIds.length >= 2
+          ? "Repeated pattern"
+          : "Emerging observation",
       matchingSignals: [
-        `${insomniaSym.label} (${insomniaSym.severity})`,
+        `${insomniaSym!.label} (${insomniaSym!.severity})`,
         ...(hasSymptom("burnout-overwhelm") ? ["Daytime cognitive fatigue"] : []),
       ],
       linkedEvents: hasEvent("event-academic") ? ["Late-night academic workload"] : [],
-      rationale: `Sleep disruption was noted ${insomniaSym.mentions} time(s) across ${insomniaSym.threadIds.length} conversation(s). Sleep deficit frequently amplifies mood volatility, panic, and concentration issues.`,
+      otherPossibleReasons: [
+        "Irregular bedtime, late-night phone/screen use, or shifting routines",
+        "Evening caffeine, exam cramming, or temporary travel/schedule changes",
+        "Short-term stress making it harder to wind down for a few nights",
+      ],
+      rationale: `Sleep disruption was noted ${insomniaSym!.mentions} time(s) across ${insomniaSym!.threadIds.length} conversation(s). Sleep deficit often mimics or worsens mood, focus, and stress issues—so tracking it over multiple days helps rule out simple routine factors.`,
       clinicianQuestions: [
         "Is the main difficulty falling asleep due to racing thoughts, waking mid-night, or irregular bedtimes?",
         "How long has sleep averaged below restorative levels (e.g., <6 hours/night)?",
@@ -484,18 +562,35 @@ export function extractMedicalHistoryFromChats(
   }
 
   const adhdSym = hasSymptom("attention-executive");
-  if (adhdSym) {
+  if (
+    isRepeatedOrExplicitlySevere(
+      adhdSym,
+      Boolean(
+        adhdSym &&
+        /\b(constant(?:ly)?|always|every day|since childhood)\b/i.test(adhdSym.latestEvidence),
+      ),
+    )
+  ) {
     clinicalConsiderations.push({
       id: "consider-adhd",
       title: "ADHD / Attention & Executive Dysfunction Screening",
-      priority: adhdSym.severity === "Severe" || adhdSym.mentions >= 2 ? "Moderate" : "Explore",
+      priority: adhdSym!.severity === "Severe" || adhdSym!.mentions >= 2 ? "Moderate" : "Explore",
+      evidenceBasis:
+        adhdSym!.mentions >= 2 || adhdSym!.threadIds.length >= 2
+          ? "Repeated pattern"
+          : "Emerging observation",
       matchingSignals: [
-        adhdSym.label,
+        adhdSym!.label,
         ...(hasSymptom("burnout-overwhelm") ? ["Task-start paralysis / overwhelm"] : []),
       ],
       linkedEvents: [],
+      otherPossibleReasons: [
+        "Sleep debt, tiredness, or poor recovery reducing focus temporarily",
+        "Boredom with a subject, phone/notification fatigue, or multitasking",
+        "Temporary stress or exam overload causing mental scatter",
+      ],
       rationale:
-        "Recurring focus scatter, restlessness, forgetfulness, or task-initiation freeze appeared across messages. A psychiatrist can clarify whether this reflects underlying ADHD vs. secondary fatigue/anxiety.",
+        "Focus scatter, restlessness, forgetfulness, or task-initiation freeze showed up clearly. Because fatigue, boredom, and stress look very similar to attention disorders, ongoing multi-week observation helps a clinician tell them apart.",
       clinicianQuestions: [
         "Have attention, forgetfulness, or restlessness patterns been present since earlier childhood across both home and school?",
         "Does distraction persist even on rested weekends without upcoming exam deadlines?",
@@ -504,18 +599,38 @@ export function extractMedicalHistoryFromChats(
   }
 
   const autismSym = hasSymptom("sensory-social");
-  if (autismSym) {
+  if (
+    isRepeatedOrExplicitlySevere(
+      autismSym,
+      Boolean(
+        autismSym &&
+        /\b(shutdown|meltdown|autism|autistic|masking|every social)\b/i.test(
+          autismSym.latestEvidence,
+        ),
+      ),
+    )
+  ) {
     clinicalConsiderations.push({
       id: "consider-autism",
       title: "Autism-Spectrum / Sensory & Social Processing Screening",
-      priority: autismSym.severity === "Severe" || autismSym.mentions >= 2 ? "Moderate" : "Explore",
+      priority:
+        autismSym!.severity === "Severe" || autismSym!.mentions >= 2 ? "Moderate" : "Explore",
+      evidenceBasis:
+        autismSym!.mentions >= 2 || autismSym!.threadIds.length >= 2
+          ? "Repeated pattern"
+          : "Emerging observation",
       matchingSignals: [
-        autismSym.label,
+        autismSym!.label,
         ...(hasSymptom("behavioral-withdrawal") ? ["Post-social exhaustion / shutdown"] : []),
       ],
       linkedEvents: hasEvent("event-bullying") ? ["Peer social friction"] : [],
+      otherPossibleReasons: [
+        "General fatigue, migraine/headache sensitivity, or introversion",
+        "Being temporarily drained by crowded events or noisy environments",
+        "Social anxiety or recent stress lowering sensory tolerance",
+      ],
       rationale:
-        "User described sensory overwhelm (noise/crowds/lights), masking fatigue, or shutdown responses. A neurodevelopmental specialist can evaluate sensory and communication profiles formally.",
+        "User described sensory overwhelm (noise/crowds/lights), masking fatigue, or shutdown responses. A specialist can evaluate whether this is a consistent lifelong profile or a temporary stress/fatigue reaction.",
       clinicianQuestions: [
         "Which sensory inputs (sound, bright lighting, textures, crowded halls) reliably trigger exhaustion or shutdown?",
         "Has camouflaging or 'masking' in social groups felt draining over several years?",
@@ -524,18 +639,27 @@ export function extractMedicalHistoryFromChats(
   }
 
   const anxietySym = hasSymptom("panic-anxiety");
-  if (anxietySym) {
+  if (isRepeatedOrExplicitlySevere(anxietySym)) {
     clinicalConsiderations.push({
       id: "consider-anxiety",
       title: "Anxiety Spectrum / Panic Disorder Assessment",
-      priority: anxietySym.severity === "Severe" ? "High" : "Moderate",
+      priority: anxietySym!.severity === "Severe" ? "High" : "Moderate",
+      evidenceBasis:
+        anxietySym!.mentions >= 2 || anxietySym!.threadIds.length >= 2
+          ? "Repeated pattern"
+          : "Emerging observation",
       matchingSignals: [
-        `${anxietySym.label} (${anxietySym.severity})`,
+        `${anxietySym!.label} (${anxietySym!.severity})`,
         ...(hasSymptom("burnout-overwhelm") ? ["Sustained cognitive overwhelm"] : []),
       ],
       linkedEvents: eventsAndTriggers.slice(0, 2).map((e) => e.title),
+      otherPossibleReasons: [
+        "Normal nervousness ahead of exams, deadlines, or big social moments",
+        "High caffeine intake, poor sleep, dehydration, or skipping meals",
+        "Physical exertion or momentary excitement mimicking a racing heart",
+      ],
       rationale:
-        "Repeated somatic anxiety signals (racing heart, chest tightness, spiralling dread) merit clinician review to separate situational stress from generalized anxiety or panic episodes.",
+        "Repeated or intense somatic anxiety signals merit clinician review to separate normal situational nerves from generalized anxiety or panic episodes.",
       clinicianQuestions: [
         "Do physical surges (racing heart, chest tightness, dizziness) arrive abruptly out of nowhere or only before specific stressors?",
         "Are worry loops causing avoidance of classes, social events, or daily routines?",
@@ -545,23 +669,77 @@ export function extractMedicalHistoryFromChats(
 
   const moodSym = hasSymptom("depressed-mood");
   const withdrawalSym = hasSymptom("behavioral-withdrawal");
-  if (moodSym || withdrawalSym) {
+  if (
+    isRepeatedOrExplicitlySevere(moodSym) ||
+    isRepeatedOrExplicitlySevere(withdrawalSym) ||
+    (moodSym && withdrawalSym)
+  ) {
     clinicalConsiderations.push({
       id: "consider-mood",
       title: "Depressive / Adjustment Mood Pattern Evaluation",
       priority: moodSym?.severity === "Severe" || (moodSym && withdrawalSym) ? "High" : "Moderate",
+      evidenceBasis:
+        (moodSym?.mentions ?? 0) >= 2 ||
+        (withdrawalSym?.mentions ?? 0) >= 2 ||
+        Boolean(moodSym && withdrawalSym)
+          ? "Repeated pattern"
+          : "Emerging observation",
       matchingSignals: [
         ...(moodSym ? [`${moodSym.label} (${moodSym.severity})`] : []),
         ...(withdrawalSym ? [withdrawalSym.label] : []),
       ],
       linkedEvents: eventsAndTriggers.slice(0, 2).map((e) => e.title),
+      otherPossibleReasons: [
+        "A temporary rough day, disappointment, or normal grief wave",
+        "Physical tiredness, burnout, or needing quiet alone time to recharge",
+        "Hormonal shifts, poor sleep, or changing social circles",
+      ],
       rationale:
-        "Sustained low mood, emotional numbness, crying spells, or isolating behavior were noted. Worth formal clinical evaluation for duration, severity, and support planning.",
+        "Recurring low mood, emotional numbness, crying spells, or isolating behavior were noted. Worth formal clinical evaluation only if it persists across weeks and interferes with daily life.",
       clinicianQuestions: [
         "Have low mood, low drive, or loss of enjoyment lasted continuously for two weeks or longer?",
         "Are appetite, daily energy, or self-care routines noticeably shifting compared to baseline?",
       ],
     });
+  }
+
+  const alternativeExplanations: string[] = [];
+  if (symptoms.length === 0 && totalUserMessages > 0) {
+    alternativeExplanations.push(
+      "Normal curiosity, playful banter, philosophy, math/time checks, or exploring how MindBridge responds—none of these indicate a mental health symptom.",
+    );
+    alternativeExplanations.push(
+      "Everyday mood fluctuations, mild tiredness, or casual conversation without persistent distress or disruption to daily life.",
+    );
+  } else if (symptoms.length > 0) {
+    alternativeExplanations.push(
+      "Short-term situational factors (deadlines, poor sleep for a night or two, caffeine, routine changes, or a stressful day) can produce similar signals without indicating an illness.",
+    );
+    if (monitoringStage !== "sustained-patterns") {
+      alternativeExplanations.push(
+        "Limited observation window so far—single or occasional comments need more time and repeated context before forming any reliable behavioral picture.",
+      );
+    }
+    if (eventsAndTriggers.length > 0) {
+      alternativeExplanations.push(
+        `Context matters: ${eventsAndTriggers[0]!.title.toLowerCase()} can naturally cause understandable human reactions that aren't necessarily a chronic condition.`,
+      );
+    }
+  }
+
+  let monitoringSummary =
+    "No conversations recorded yet. MindBridge watches patterns gradually across multiple sessions rather than jumping to conclusions from a single message.";
+  if (totalUserMessages > 0) {
+    if (monitoringStage === "gathering-baseline") {
+      monitoringSummary =
+        symptoms.length === 0
+          ? `Gathering baseline (${totalUserMessages} message${totalUserMessages === 1 ? "" : "s"} across ${analyzedThreadCount} chat${analyzedThreadCount === 1 ? "" : "s"}). No distressing symptom patterns noted—casual, curious, philosophical, or everyday chats are kept out of clinical findings.`
+          : `Early observation (${totalUserMessages} message${totalUserMessages === 1 ? "" : "s"} across ${analyzedThreadCount} chat${analyzedThreadCount === 1 ? "" : "s"}). Watching for repetition across time and considering everyday non-illness reasons before drawing conclusions.`;
+    } else if (monitoringStage === "watching-patterns") {
+      monitoringSummary = `Monitoring ongoing responses (${totalUserMessages} messages across ${analyzedThreadCount} chat${analyzedThreadCount === 1 ? "" : "s"}). Looking at consistency, triggers, and repetition rather than treating isolated comments as an illness.`;
+    } else {
+      monitoringSummary = `Repeated patterns tracked across ${analyzedThreadCount} chats (${distinctDayCount} active day${distinctDayCount === 1 ? "" : "s"}, ${totalUserMessages} messages). Still non-diagnostic—always weigh non-illness explanations alongside these notes.`;
+    }
   }
 
   const behavioralChanges: string[] = [];
@@ -592,20 +770,22 @@ export function extractMedicalHistoryFromChats(
   }
 
   let chiefPresentation =
-    "No conversation history recorded yet. As you chat across sessions, MindBridge will automatically compile reported symptoms, severity, life triggers, and clinician intake notes here.";
+    "No conversation history recorded yet. MindBridge monitors repeated themes over time across multiple chats—without jumping to conclusions from a single casual message.";
   if (totalUserMessages > 0) {
     const topLabels = symptoms.slice(0, 3).map((s) => `${s.label} (${s.severity})`);
     const triggerClause =
       eventsAndTriggers.length > 0
-        ? ` Primary reported stressors include ${eventsAndTriggers
+        ? ` Reported context includes ${eventsAndTriggers
             .slice(0, 2)
             .map((e) => e.title.toLowerCase())
             .join(" and ")}.`
         : "";
     chiefPresentation =
       topLabels.length > 0
-        ? `Across ${orderedThreads.length} saved chat session(s) (${totalUserMessages} user messages), recurring themes center on ${topLabels.join(", ")}.${triggerClause}`
-        : `Across ${orderedThreads.length} chat session(s) (${totalUserMessages} user messages), general emotional reflection and daily stress management were discussed without acute symptom clusters yet.${triggerClause}`;
+        ? monitoringStage === "gathering-baseline"
+          ? `Early baseline across ${analyzedThreadCount} chat(s) (${totalUserMessages} user messages): noted initial signals around ${topLabels.join(", ")}. More conversations over time are needed to see whether these are brief moments or recurring patterns.${triggerClause}`
+          : `Across ${analyzedThreadCount} chat session(s) (${totalUserMessages} user messages), recurring themes involve ${topLabels.join(", ")}.${triggerClause} Always review possible everyday, non-illness explanations alongside these observations.`
+        : `Across ${analyzedThreadCount} chat session(s) (${totalUserMessages} user messages), conversations look like normal everyday chat, curiosity, questions, or light reflection—no persistent clinical symptom patterns detected.${triggerClause}`;
   }
 
   const clinicianTakeaways: string[] = [];
@@ -616,7 +796,7 @@ export function extractMedicalHistoryFromChats(
   }
   if (clinicalConsiderations.length > 0) {
     clinicianTakeaways.push(
-      `Top clinician evaluation targets: ${clinicalConsiderations
+      `Patterns worth discussing with a clinician (alongside non-illness causes): ${clinicalConsiderations
         .slice(0, 3)
         .map((c) => c.title)
         .join("; ")}.`,
@@ -629,18 +809,21 @@ export function extractMedicalHistoryFromChats(
   }
   if (clinicianTakeaways.length === 0 && totalUserMessages > 0) {
     clinicianTakeaways.push(
-      "Continue periodic check-ins; longitudinal trajectory will sharpen as additional conversations accumulate.",
+      "Keep chatting naturally over time; MindBridge avoids premature conclusions and only surfaces patterns that repeat or cause meaningful distress.",
     );
   }
 
   return {
     updatedAt: nowIso,
     sourceFingerprint: fingerprint,
-    analyzedThreadCount: orderedThreads.filter((t) => t.messages.some((m) => m.role === "user"))
-      .length,
+    analyzedThreadCount,
     analyzedMessageCount: totalUserMessages,
+    distinctDayCount,
+    monitoringStage,
+    monitoringSummary,
     synthesisSource: "local-clinical-parser",
     chiefPresentation,
+    alternativeExplanations,
     behavioralChanges,
     symptoms,
     eventsAndTriggers,
@@ -656,79 +839,107 @@ export function mergeAiClinicalIntake(
 ): MedicalHistoryReport {
   if (!aiPatch) return base;
 
+  // Guard against instantaneous over-pathologizing on tiny casual chat histories.
+  const allowAiSymptomAdditions = base.analyzedMessageCount >= 3 || base.symptoms.length > 0;
+
   const mergedSymptoms = [...base.symptoms];
-  for (const extra of aiPatch.additionalSymptoms ?? []) {
-    const cleanLabel = extra.label?.trim();
-    if (!cleanLabel) continue;
-    const alreadyExists = mergedSymptoms.some(
-      (s) =>
-        s.label.toLowerCase().includes(cleanLabel.toLowerCase()) ||
-        cleanLabel.toLowerCase().includes(s.label.toLowerCase()),
-    );
-    if (!alreadyExists) {
-      mergedSymptoms.push({
-        id: `ai-sym-${mergedSymptoms.length + 1}`,
-        label: cleanLabel,
-        category: extra.category ?? "Mood & Motivation",
-        severity: extra.severity ?? "Moderate",
-        mentions: 1,
-        threadIds: [],
-        threadTitles: ["AI Clinical Synthesis"],
-        latestEvidence:
-          extra.evidence?.trim() || "Synthesized from multi-turn conversation pattern.",
-        firstNotedAt: base.updatedAt,
-        lastNotedAt: base.updatedAt,
-      });
+  if (allowAiSymptomAdditions) {
+    for (const extra of aiPatch.additionalSymptoms ?? []) {
+      const cleanLabel = extra.label?.trim();
+      if (!cleanLabel || isOverPathologizedLabel(cleanLabel)) continue;
+      if (extra.evidence && isOverPathologizedLabel(extra.evidence) && base.symptoms.length === 0) {
+        continue;
+      }
+      const alreadyExists = mergedSymptoms.some(
+        (s) =>
+          s.label.toLowerCase().includes(cleanLabel.toLowerCase()) ||
+          cleanLabel.toLowerCase().includes(s.label.toLowerCase()),
+      );
+      if (!alreadyExists) {
+        mergedSymptoms.push({
+          id: `ai-sym-${mergedSymptoms.length + 1}`,
+          label: cleanLabel,
+          category: extra.category ?? "Mood & Motivation",
+          severity: extra.severity ?? "Mild",
+          mentions: 1,
+          threadIds: [],
+          threadTitles: ["Pattern observation"],
+          latestEvidence: extra.evidence?.trim() || "Observed across multiple conversation turns.",
+          firstNotedAt: base.updatedAt,
+          lastNotedAt: base.updatedAt,
+        });
+      }
     }
   }
 
   const mergedEvents = [...base.eventsAndTriggers];
-  for (const extraEv of aiPatch.additionalEvents ?? []) {
-    const cleanTitle = extraEv.title?.trim();
-    if (!cleanTitle) continue;
-    const alreadyExists = mergedEvents.some(
-      (e) => e.title.toLowerCase() === cleanTitle.toLowerCase(),
-    );
-    if (!alreadyExists) {
-      mergedEvents.push({
-        id: `ai-ev-${mergedEvents.length + 1}`,
-        title: cleanTitle,
-        category: "Traumatic / Distressing Event",
-        behavioralImpact: extraEv.behavioralImpact?.trim() || "Noted trigger impacting baseline.",
-        evidence: extraEv.evidence?.trim() || "Identified across conversation history.",
-        threadTitle: "Cross-session pattern",
-        notedAt: base.updatedAt,
-      });
+  if (allowAiSymptomAdditions) {
+    for (const extraEv of aiPatch.additionalEvents ?? []) {
+      const cleanTitle = extraEv.title?.trim();
+      if (!cleanTitle || isOverPathologizedLabel(cleanTitle)) continue;
+      const alreadyExists = mergedEvents.some(
+        (e) => e.title.toLowerCase() === cleanTitle.toLowerCase(),
+      );
+      if (!alreadyExists) {
+        mergedEvents.push({
+          id: `ai-ev-${mergedEvents.length + 1}`,
+          title: cleanTitle,
+          category: "Traumatic / Distressing Event",
+          behavioralImpact: extraEv.behavioralImpact?.trim() || "Noted trigger impacting baseline.",
+          evidence: extraEv.evidence?.trim() || "Identified across conversation history.",
+          threadTitle: "Cross-session pattern",
+          notedAt: base.updatedAt,
+        });
+      }
     }
   }
 
   const mergedConsiderations = [...base.clinicalConsiderations];
-  for (const extraCon of aiPatch.additionalConsiderations ?? []) {
-    const cleanTitle = extraCon.title?.trim();
-    if (!cleanTitle) continue;
-    const alreadyExists = mergedConsiderations.some(
-      (c) =>
-        c.title.toLowerCase().includes(cleanTitle.toLowerCase()) ||
-        cleanTitle.toLowerCase().includes(c.title.toLowerCase()),
-    );
-    if (!alreadyExists) {
-      mergedConsiderations.push({
-        id: `ai-con-${mergedConsiderations.length + 1}`,
-        title: cleanTitle,
-        priority: extraCon.priority ?? "Explore",
-        matchingSignals: [],
-        linkedEvents: [],
-        rationale: extraCon.rationale.trim(),
-        clinicianQuestions: extraCon.clinicianQuestions?.slice(0, 3) ?? [],
-      });
+  if (allowAiSymptomAdditions && mergedSymptoms.length > 0) {
+    for (const extraCon of aiPatch.additionalConsiderations ?? []) {
+      const cleanTitle = extraCon.title?.trim();
+      if (!cleanTitle || isOverPathologizedLabel(cleanTitle)) continue;
+      const alreadyExists = mergedConsiderations.some(
+        (c) =>
+          c.title.toLowerCase().includes(cleanTitle.toLowerCase()) ||
+          cleanTitle.toLowerCase().includes(c.title.toLowerCase()),
+      );
+      if (!alreadyExists) {
+        mergedConsiderations.push({
+          id: `ai-con-${mergedConsiderations.length + 1}`,
+          title: cleanTitle,
+          priority: extraCon.priority ?? "Explore",
+          evidenceBasis: "Emerging observation",
+          matchingSignals: [],
+          linkedEvents: [],
+          otherPossibleReasons: extraCon.otherPossibleReasons
+            ?.map((r) => r.trim())
+            .filter(Boolean)
+            .slice(0, 3) ?? ["Everyday stress, tiredness, curiosity, or temporary routine changes"],
+          rationale: extraCon.rationale.trim(),
+          clinicianQuestions: extraCon.clinicianQuestions?.slice(0, 3) ?? [],
+        });
+      }
     }
   }
 
-  const mergedBehavioral =
-    aiPatch.behavioralChanges && aiPatch.behavioralChanges.length > 0
+  const mergedAlternatives =
+    aiPatch.alternativeExplanations && aiPatch.alternativeExplanations.length > 0
       ? [
           ...new Set([
-            ...aiPatch.behavioralChanges.map((b) => b.trim()).filter(Boolean),
+            ...aiPatch.alternativeExplanations.map((a) => a.trim()).filter(Boolean),
+            ...base.alternativeExplanations,
+          ]),
+        ].slice(0, 6)
+      : base.alternativeExplanations;
+
+  const mergedBehavioral =
+    allowAiSymptomAdditions && aiPatch.behavioralChanges && aiPatch.behavioralChanges.length > 0
+      ? [
+          ...new Set([
+            ...aiPatch.behavioralChanges
+              .map((b) => b.trim())
+              .filter((b) => b && !isOverPathologizedLabel(b)),
             ...base.behavioralChanges,
           ]),
         ].slice(0, 8)
@@ -738,16 +949,30 @@ export function mergeAiClinicalIntake(
     aiPatch.clinicianTakeaways && aiPatch.clinicianTakeaways.length > 0
       ? [
           ...new Set([
-            ...aiPatch.clinicianTakeaways.map((t) => t.trim()).filter(Boolean),
+            ...aiPatch.clinicianTakeaways
+              .map((t) => t.trim())
+              .filter((t) => t && !isOverPathologizedLabel(t)),
             ...base.clinicianTakeaways,
           ]),
         ].slice(0, 6)
       : base.clinicianTakeaways;
 
+  const safeChiefPresentation =
+    aiPatch.chiefPresentation?.trim() && !isOverPathologizedLabel(aiPatch.chiefPresentation)
+      ? aiPatch.chiefPresentation.trim()
+      : base.chiefPresentation;
+
+  const safeMonitoringSummary =
+    aiPatch.monitoringSummary?.trim() && !isOverPathologizedLabel(aiPatch.monitoringSummary)
+      ? aiPatch.monitoringSummary.trim()
+      : base.monitoringSummary;
+
   return {
     ...base,
     synthesisSource: "gemini-clinical-intake",
-    chiefPresentation: aiPatch.chiefPresentation?.trim() || base.chiefPresentation,
+    monitoringSummary: safeMonitoringSummary,
+    chiefPresentation: safeChiefPresentation,
+    alternativeExplanations: mergedAlternatives,
     behavioralChanges: mergedBehavioral,
     symptoms: mergedSymptoms,
     eventsAndTriggers: mergedEvents,

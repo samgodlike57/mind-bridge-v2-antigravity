@@ -38,28 +38,20 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { ChatThread, CompanionLanguage } from "@/lib/guest-data";
-import { assessTextSafety } from "@/lib/triage";
+import type { ChatThread } from "@/lib/guest-data";
+import { assessTextSafety, detectCompanionLanguage } from "@/lib/triage";
 import { useVoiceDictation } from "@/lib/use-voice-dictation";
 import { CrisisCard } from "./crisis-card";
 import { GuardianGate } from "./guardian-gate";
 import { MedicalHistoryPanel } from "./medical-history-panel";
 import { useMindBridge } from "./mindbridge-provider";
 
-const STARTER_PROMPTS: Record<CompanionLanguage, readonly string[]> = {
-  en: [
-    "My head feels noisy and I don't know where to start",
-    "I didn't sleep well and everything feels heavier today",
-    "Studies / exams have been stressing me out lately",
-    "I had a tough experience recently and haven't felt like myself",
-  ],
-  hinglish: [
-    "Aaj dimag bahut noisy lag raha hai, samajh nahi aa raha kya karun",
-    "Raat ko neend theek se nahi aayi aur sab heavy lag raha hai",
-    "Exams aur padhai ka pressure kaafi badh gaya hai",
-    "Kuch dino se focus aur mood dono off chal rahe hain",
-  ],
-};
+const STARTER_PROMPTS: readonly string[] = [
+  "My head feels noisy and I don't know where to start",
+  "I didn't sleep well and everything feels heavier today",
+  "Studies / exams have been stressing me out lately",
+  "Aaj dimag bahut noisy lag raha hai, samajh nahi aa raha kya karun",
+];
 
 interface ChatWorkspaceProps {
   threadId?: string;
@@ -112,7 +104,10 @@ export function ChatWorkspace({ threadId, initialStarter, initialView }: ChatWor
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const autoSentStarterRef = useRef<string | null>(null);
 
-  const activeLanguage: CompanionLanguage = activeThread?.language ?? preferences.language;
+  const detectedDraftLanguage = useMemo(
+    () => detectCompanionLanguage(draft, activeThread?.language ?? preferences.language),
+    [draft, activeThread?.language, preferences.language],
+  );
   const includeMoodContext = activeThread?.includeMoodContext ?? true;
 
   useEffect(() => {
@@ -130,7 +125,7 @@ export function ChatWorkspace({ threadId, initialStarter, initialView }: ChatWor
     voiceNotice,
     toggleListening,
     stopListening,
-  } = useVoiceDictation(draft, setDraft, activeLanguage);
+  } = useVoiceDictation(draft, setDraft, detectedDraftLanguage);
 
   const isStreamingThisThread = Boolean(
     chatStream?.isStreaming && (!activeThread || chatStream.threadId === activeThread.id),
@@ -144,8 +139,10 @@ export function ChatWorkspace({ threadId, initialStarter, initialView }: ChatWor
     }
     if (!activeThread) return null;
     const lastUser = [...activeThread.messages].reverse().find((m) => m.role === "user");
-    return lastUser ? assessTextSafety(lastUser.content, activeLanguage) : null;
-  }, [streamForThread, activeThread, activeLanguage]);
+    return lastUser
+      ? assessTextSafety(lastUser.content, detectCompanionLanguage(lastUser.content))
+      : null;
+  }, [streamForThread, activeThread]);
 
   const activeThreadTitle = activeThread?.title ?? "";
   useEffect(() => {
@@ -258,7 +255,10 @@ export function ChatWorkspace({ threadId, initialStarter, initialView }: ChatWor
             <span /> CONVERSATIONAL COMPANION
           </div>
           <h1 id="chat-page-title">A calm space to talk things out.</h1>
-          <p>English or casual Hinglish—non-diagnostic reflection at your own pace.</p>
+          <p>
+            Write in any language—English, Hinglish, or Hindi—and MindBridge replies naturally in
+            yours.
+          </p>
         </section>
         <GuardianGate featureName="starting a private reflection chat" />
       </>
@@ -270,6 +270,15 @@ export function ChatWorkspace({ threadId, initialStarter, initialView }: ChatWor
     threadId && isReady && !activeThread && threads.length > 0,
   );
   const suggestedFact = streamForThread?.suggestedFact ?? null;
+  const medicalSubtitle = isRefreshingMedicalHistory
+    ? "Reviewing patterns…"
+    : medicalHistory.analyzedMessageCount === 0
+      ? "Builds calmly over time"
+      : medicalHistory.monitoringStage === "gathering-baseline"
+        ? `Gathering baseline · ${medicalHistory.analyzedMessageCount} msg${medicalHistory.analyzedMessageCount === 1 ? "" : "s"}`
+        : medicalHistory.monitoringStage === "watching-patterns"
+          ? `Monitoring over time · ${medicalHistory.symptoms.length} signal${medicalHistory.symptoms.length === 1 ? "" : "s"}`
+          : `${medicalHistory.symptoms.length} signal${medicalHistory.symptoms.length === 1 ? "" : "s"} · Repeated pattern`;
 
   return (
     <div className="chatbot-workspace-shell">
@@ -367,13 +376,7 @@ export function ChatWorkspace({ threadId, initialStarter, initialView }: ChatWor
             </span>
             <span className="chat-rail-medical-text">
               <strong>Medical History</strong>
-              <span>
-                {isRefreshingMedicalHistory
-                  ? "Updating clinical summary…"
-                  : medicalHistory.symptoms.length > 0
-                    ? `${medicalHistory.symptoms.length} symptoms · Auto-updated`
-                    : "Auto-extracted intake report"}
-              </span>
+              <span>{medicalSubtitle}</span>
             </span>
           </button>
 
@@ -406,7 +409,6 @@ export function ChatWorkspace({ threadId, initialStarter, initialView }: ChatWor
                         <strong>{thread.title}</strong>
                         <span>
                           {thread.messages.length} msg{thread.messages.length === 1 ? "" : "s"} ·{" "}
-                          {thread.language === "hinglish" ? "Hinglish" : "English"} ·{" "}
                           {new Date(thread.updatedAt).toLocaleDateString(undefined, {
                             month: "short",
                             day: "numeric",
@@ -533,45 +535,20 @@ export function ChatWorkspace({ threadId, initialStarter, initialView }: ChatWor
                     <span>
                       <LockKeyhole size={12} />{" "}
                       {streamForThread?.source === "gateway"
-                        ? "Therapist-friend AI · Live"
-                        : "Grounded Therapist Companion"}
+                        ? "Auto-language AI · Live"
+                        : "Auto-detects your language"}
                     </span>
                     <button
                       type="button"
                       className="chat-inline-med-link"
                       onClick={() => setWorkspaceView("medical-history")}
                     >
-                      <Stethoscope size={12} /> Medical History updates automatically
+                      <Stethoscope size={12} /> Pattern tracker updates gently over time
                     </button>
                   </div>
                 </div>
 
                 <div className="chat-toolbar-controls">
-                  <div className="lang-switch" role="group" aria-label="Response language">
-                    <button
-                      type="button"
-                      className={activeLanguage === "en" ? "active" : ""}
-                      onClick={() => {
-                        if (activeThread && !demoMode) {
-                          void updateThreadMeta(activeThread.id, { language: "en" });
-                        }
-                      }}
-                    >
-                      English
-                    </button>
-                    <button
-                      type="button"
-                      className={activeLanguage === "hinglish" ? "active" : ""}
-                      onClick={() => {
-                        if (activeThread && !demoMode) {
-                          void updateThreadMeta(activeThread.id, { language: "hinglish" });
-                        }
-                      }}
-                    >
-                      Hinglish
-                    </button>
-                  </div>
-
                   {activeThread && !demoMode && (
                     <button
                       type="button"
@@ -740,11 +717,12 @@ export function ChatWorkspace({ threadId, initialStarter, initialView }: ChatWor
                     </div>
                     <h3>What&apos;s on your mind today?</h3>
                     <p>
-                      Talk openly in English or Hinglish. MindBridge responds like a calm friend
-                      &amp; therapist—and automatically updates your Medical History as you talk.
+                      Write naturally in any language—English, Hinglish, Hindi, or whatever feels
+                      easiest. MindBridge detects your language automatically and watches patterns
+                      calmly over time without jumping to conclusions.
                     </p>
                     <div className="chat-starters-grid">
-                      {STARTER_PROMPTS[activeLanguage].map((prompt) => (
+                      {STARTER_PROMPTS.map((prompt) => (
                         <button
                           key={prompt}
                           type="button"
@@ -890,11 +868,7 @@ export function ChatWorkspace({ threadId, initialStarter, initialView }: ChatWor
                       void handleSend(draft);
                     }
                   }}
-                  placeholder={
-                    activeLanguage === "hinglish"
-                      ? "Apni baat likho (English ya Hinglish mein)… Enter to send"
-                      : "Message MindBridge… (Enter to send, Shift+Enter for new line)"
-                  }
+                  placeholder="Message MindBridge in any language… (Enter to send, Shift+Enter for new line)"
                   maxLength={4000}
                   disabled={!isReady}
                   className="chat-composer-input"
@@ -905,7 +879,8 @@ export function ChatWorkspace({ threadId, initialStarter, initialView }: ChatWor
                     className={`chat-composer-hint${voiceError ? " is-error" : isListening || isTranscribing ? " is-active" : ""}`}
                     aria-live="polite"
                   >
-                    {voiceNotice || "Private chatbot · Updates Medical History automatically"}
+                    {voiceNotice ||
+                      "Auto-detects your language · Watches patterns gently over time"}
                   </span>
                   <div className="chat-composer-actions">
                     <button
