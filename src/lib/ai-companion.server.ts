@@ -629,7 +629,13 @@ export async function extractMedicalHistoryWithGemini(
 
   const customModel = readServerEnv("GEMINI_MODEL");
   const models = Array.from(
-    new Set([...(customModel ? [customModel] : []), "gemini-3.5-flash-lite", "gemini-3.8-flash"]),
+    new Set([
+      ...(customModel ? [customModel] : []),
+      "gemini-3.5-flash-lite",
+      "gemini-2.5-flash",
+      "gemini-3.8-flash",
+      "gemini-helium",
+    ]),
   );
 
   for (const model of models) {
@@ -648,8 +654,7 @@ export async function extractMedicalHistoryWithGemini(
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
             temperature: 0.2,
-            maxOutputTokens: 700,
-            responseMimeType: "application/json",
+            maxOutputTokens: 1600,
           },
         }),
       });
@@ -661,12 +666,11 @@ export async function extractMedicalHistoryWithGemini(
         .filter((p) => !p.thought && typeof p.text === "string")
         .map((p) => p.text ?? "")
         .join("")
-        .trim()
-        .replace(/^```json\s*/i, "")
-        .replace(/```$/i, "")
         .trim();
-      if (!raw) continue;
-      const parsed = JSON.parse(raw) as AiClinicalSynthesisPatch;
+      const firstBrace = raw.indexOf("{");
+      const lastBrace = raw.lastIndexOf("}");
+      if (firstBrace === -1 || lastBrace <= firstBrace) continue;
+      const parsed = JSON.parse(raw.slice(firstBrace, lastBrace + 1)) as AiClinicalSynthesisPatch;
       if (parsed && typeof parsed === "object") {
         return parsed;
       }
