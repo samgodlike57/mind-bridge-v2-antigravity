@@ -5794,8 +5794,17 @@
   .mindbridge-layout {
     width: min(100% - 22px, 760px);
     padding-top: 10px;
-    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px));
     gap: 14px;
+  }
+
+  .chat-messages-scroll {
+    min-height: 210px;
+    max-height: min(44dvh, 410px);
+  }
+
+  .chat-composer {
+    scroll-margin-bottom: 108px;
   }
 
   .topbar {
