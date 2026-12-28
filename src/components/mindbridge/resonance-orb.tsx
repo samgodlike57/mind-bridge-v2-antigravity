@@ -126,14 +126,17 @@ export function ResonanceOrb({ palette, calmMotion, onPulse }: ResonanceOrbProps
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
+    const isCompact =
+      window.innerWidth <= 1020 ||
+      (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches);
     const size = 248;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, isCompact ? 1 : 1.5);
     canvas.width = size * dpr;
     canvas.height = size * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Fibonacci 3D sphere lattice
-    const total = 112;
+    const total = isCompact ? 76 : 112;
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
     const spherePoints = Array.from({ length: total }, (_, i) => {
       const y = 1 - (i / (total - 1)) * 2;
@@ -149,8 +152,19 @@ export function ResonanceOrb({ palette, calmMotion, onPulse }: ResonanceOrbProps
 
     const colors = PALETTE_ORB_COLORS[palette];
     let rafId = 0;
+    let lastRender = 0;
 
     const render = (now: number) => {
+      if (document.hidden) {
+        if (!calmMotion) rafId = window.requestAnimationFrame(render);
+        return;
+      }
+      if (!calmMotion && isCompact && !dragRef.current.dragging && now - lastRender < 33) {
+        rafId = window.requestAnimationFrame(render);
+        return;
+      }
+      lastRender = now;
+
       ctx.clearRect(0, 0, size, size);
       const cx = size / 2;
       const cy = size / 2;

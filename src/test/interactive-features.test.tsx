@@ -236,4 +236,24 @@ describe("Interactive wellbeing features", () => {
       globalThis.fetch = prevFetch;
     }
   });
+
+  it("renders lightweight markdown paragraphs, bold emphasis, bullet lists, and streaming caret", async () => {
+    const { MessageResponse } = await import("@/components/ai-elements/message");
+    const md = [
+      "### Quiet Breath",
+      "",
+      "Hold on **one slow exhale** and notice `grounding`.",
+      "",
+      "- Loosen your shoulders",
+      "- Drink a sip of water",
+    ].join("\n");
+
+    const { container } = render(<MessageResponse isAnimating>{md}</MessageResponse>);
+
+    expect(screen.getByRole("heading", { level: 4, name: "Quiet Breath" })).toBeTruthy();
+    expect(screen.getByText("one slow exhale").tagName).toBe("STRONG");
+    expect(screen.getByText("grounding").tagName).toBe("CODE");
+    expect(screen.getByText("Loosen your shoulders").closest("li")).toBeTruthy();
+    expect(container.querySelector(".chat-streaming-caret")).toBeTruthy();
+  });
 });

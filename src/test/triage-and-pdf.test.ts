@@ -112,3 +112,42 @@ describe("voice transcription output sanitization", () => {
     );
   });
 });
+
+describe("warm personalized companion framing", () => {
+  it("personalizes Turn 1 fallback replies warmly when userName is provided", () => {
+    const enResult = buildReflectiveFallbackReply({
+      language: "en",
+      userName: "Samraat",
+      messages: [{ role: "user", content: "I feel overwhelmed tonight" }],
+      memoryFacts: [],
+    });
+    expect(enResult.reply).toContain("Samraat");
+
+    const hiResult = buildReflectiveFallbackReply({
+      language: "hinglish",
+      userName: "Samraat",
+      messages: [{ role: "user", content: "Neend nahi aa rahi" }],
+      memoryFacts: [],
+    });
+    expect(hiResult.reply).toContain("Samraat");
+  });
+
+  it("weaves userName, empathy directives, and clinical boundaries into buildSystemPrompt", async () => {
+    const { buildSystemPrompt } = await import("@/lib/ai-companion.server");
+    const prompt = buildSystemPrompt(
+      {
+        language: "en",
+        userName: "Samraat",
+        messages: [{ role: "user", content: "I feel lonely before my school exhibition" }],
+        memoryFacts: ["Prefers gentle calming reminders"],
+        recentMoodSummary: "mood 2/5, sleep 5h",
+      },
+      assessTextSafety("I feel lonely before my school exhibition"),
+    );
+
+    expect(prompt).toContain('"Samraat"');
+    expect(prompt).toContain("THERAPEUTIC PRESENCE & WARMTH");
+    expect(prompt).toContain("Tele-MANAS 14416");
+    expect(prompt).toContain("NEVER diagnose");
+  });
+});

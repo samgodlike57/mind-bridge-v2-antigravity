@@ -14,8 +14,9 @@ import {
   Sparkles,
   Sun,
   Wind,
+  X,
 } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { GuardianGate } from "@/components/mindbridge/guardian-gate";
 import { MindBridgeLayout } from "@/components/mindbridge/layout";
 import { useMindBridge } from "@/components/mindbridge/mindbridge-provider";
@@ -83,26 +84,57 @@ function HomePage() {
   const [winInput, setWinInput] = useState("");
   const [drawnWin, setDrawnWin] = useState<string | null>(null);
   const [showConsentInline, setShowConsentInline] = useState(false);
+  const [pendingStarter, setPendingStarter] = useState<string | null>(null);
+  const [isStartingChat, setIsStartingChat] = useState(false);
 
   const summary = useMemo(() => summarizeCheckInPatterns(checkIns), [checkIns]);
   const latestEntry = checkIns[0] ?? null;
 
+  const launchChat = useCallback(
+    async (text: string) => {
+      if (!text || isStartingChat) return;
+      setIsStartingChat(true);
+      setPendingStarter(null);
+      setShowConsentInline(false);
+      setChatInput("");
+      try {
+        if (consentSatisfied) {
+          await navigate({
+            to: "/chat",
+            search: { starter: text },
+          });
+          return;
+        }
+        const thread = await sendMessageToThread(null, text);
+        if (thread) {
+          await navigate({
+            to: "/chat/$threadId",
+            params: { threadId: thread.id },
+          });
+        }
+      } finally {
+        setIsStartingChat(false);
+      }
+    },
+    [consentSatisfied, isStartingChat, navigate, sendMessageToThread],
+  );
+
   async function handleStartChat(promptText?: string) {
     const text = (promptText ?? chatInput).trim();
-    if (!text) return;
+    if (!text || isStartingChat) return;
     if (!consentSatisfied && !demoMode) {
+      setPendingStarter(text);
       setShowConsentInline(true);
       return;
     }
-    setChatInput("");
-    const thread = await sendMessageToThread(null, text);
-    if (thread) {
-      await navigate({
-        to: "/chat/$threadId",
-        params: { threadId: thread.id },
-      });
-    }
+    await launchChat(text);
   }
+
+  useEffect(() => {
+    if (!pendingStarter) return;
+    if (!consentSatisfied && !demoMode) return;
+    void launchChat(pendingStarter);
+  }, [consentSatisfied, demoMode, launchChat, pendingStarter]);
 
   async function handleQuickCheckIn(event: FormEvent) {
     event.preventDefault();
@@ -186,8 +218,11 @@ function HomePage() {
                   aria-label="Start a reflection conversation"
                   maxLength={400}
                 />
-                <Button type="submit" disabled={!isReady || chatInput.trim().length === 0}>
-                  <Send size={15} /> Talk it out
+                <Button
+                  type="submit"
+                  disabled={!isReady || chatInput.trim().length === 0 || isStartingChat}
+                >
+                  <Send size={15} /> {isStartingChat ? "Opening chat…" : "Talk it out"}
                 </Button>
               </div>
               <div className="home-starter-pills">
@@ -196,6 +231,7 @@ function HomePage() {
                     key={prompt}
                     type="button"
                     className="home-starter-pill"
+                    disabled={isStartingChat}
                     onClick={() => void handleStartChat(prompt)}
                   >
                     <Sparkles size={12} /> {prompt}
@@ -224,7 +260,36 @@ function HomePage() {
       </section>
 
       {showConsentInline && !consentSatisfied && !demoMode && (
-        <GuardianGate featureName="saving check-ins or starting a private chat" />
+        <div
+          className="quick-veil-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Age and privacy safety check"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowConsentInline(false);
+              setPendingStarter(null);
+            }
+          }}
+        >
+          <div className="consent-modal-card glass-panel">
+            <div className="consent-modal-head">
+              <span className="card-kicker">One quick step before opening chat</span>
+              <button
+                type="button"
+                className="glass-button"
+                aria-label="Close safety check"
+                onClick={() => {
+                  setShowConsentInline(false);
+                  setPendingStarter(null);
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <GuardianGate featureName="saving check-ins or starting a private chat" />
+          </div>
+        </div>
       )}
 
       <div className="home-duo-grid">

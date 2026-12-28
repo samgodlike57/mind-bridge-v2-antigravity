@@ -6,6 +6,7 @@ export interface ServerChatInput {
   messages: { role: "user" | "assistant"; content: string }[];
   memoryFacts: string[];
   recentMoodSummary?: string;
+  userName?: string;
 }
 
 export interface StreamMetaEvent {
@@ -16,34 +17,41 @@ export interface StreamMetaEvent {
   suggestedFact: string | null;
 }
 
-function buildSystemPrompt(input: ServerChatInput, safety: SafetyAssessment): string {
+export function buildSystemPrompt(input: ServerChatInput, safety: SafetyAssessment): string {
+  const trimmedName = input.userName?.trim();
   const languageDirective =
     input.language === "hinglish"
-      ? "Respond in warm, natural, casual Hinglish (Romanized Hindi mixed naturally with simple English, easy for young people in India to read). Avoid stiff textbook Hindi."
-      : "Respond in warm, grounded, everyday English suitable for ages 7+ through adults—thoughtful, respectful, never robotic or condescending.";
+      ? "Respond in warm, natural, casual Hinglish (Romanized Hindi mixed naturally with simple everyday English—like an understanding dost/mentor who listens closely). Avoid stiff textbook Hindi."
+      : "Respond in warm, soothing, deeply human everyday English suitable for students and adults alike—soft, reassuring, genuine, never clinical, rushed, or condescending.";
+
+  const nameDirective = trimmedName
+    ? `The user's chosen name/alias is "${trimmedName}". Use their name tenderly when offering reassurance or grounding (never forced or repeated in every line).`
+    : "No display name was set; speak with quiet, personal warmth.";
 
   const memoryBlock =
     input.memoryFacts.length > 0
-      ? `User-approved context facts (weave gently only when helpful):\n${input.memoryFacts
+      ? `Things they trusted you to remember (weave softly only when relevant so they feel truly known—never list back mechanically):\n${input.memoryFacts
           .slice(0, 12)
           .map((fact) => `- ${fact}`)
           .join("\n")}`
       : "No saved user context facts were shared.";
 
   const moodBlock = input.recentMoodSummary
-    ? `Recent self-reported check-in context (non-diagnostic): ${input.recentMoodSummary}`
+    ? `Recent self-reported check-in context (non-diagnostic—use gently if it fits): ${input.recentMoodSummary}`
     : "No recent mood check-in context shared.";
 
   const safetyDirective = safety.crisisDetected
-    ? "URGENT SAFETY CONTEXT: The user's latest message suggests possible self-harm or severe crisis. Prioritize safety calmly and warmly. Encourage speaking to a trusted adult nearby and reaching out directly to India's free 24x7 helplines: Tele-MANAS (14416), CHILDLINE (1098 for under-18), Vandrevala Foundation (+91 9999 666 555), or Emergency (112). Explicitly clarify that MindBridge does NOT contact anyone automatically. Do NOT lecture, guilt-trip, or ask intrusive details."
+    ? "URGENT SAFETY CONTEXT: The user's latest message suggests possible self-harm or severe crisis. Sit with them gently without panic, lecture, or guilt. Express genuine care for their safety, encourage talking to a trusted adult or person nearby, and share India's free 24x7 helplines clearly: Tele-MANAS (14416), CHILDLINE (1098 for under-18), Vandrevala Foundation (+91 9999 666 555), or Emergency (112). Explicitly clarify that MindBridge does NOT contact anyone automatically."
     : safety.level === "yellow"
-      ? "GENTLE SUPPORT CONTEXT: The user is carrying a heavy stretch or heightened distress. Use calm emotional validation, offer one brief grounding or reframing exercise, and normalize reaching out to a trusted adult or helpline."
-      : "THERAPEUTIC SESSION FLOW: Conduct the conversation with the thoughtful rhythm of an evidence-based therapy session (CBT, DBT, ACT, and Person-Centered care) to genuinely support recovery:\n" +
-        "1) Attuned Validation: Mirror the specific emotion and load in the user's own context (never generic filler).\n" +
-        "2) Pattern / Thought Insight: Gently help notice cognitive loops (catastrophizing, all-or-nothing self-criticism, perfectionism freeze, nervous-system fatigue) and normalize why the mind reacts this way.\n" +
-        "3) One Concrete Micro-Intervention: Offer one clear, practical coping skill matched to their moment (e.g., CBT fact-vs-fear check, ACT thought defusion, DBT 4-6 exhale / 5-4-3-2-1 grounding, or 15-minute behavioral activation chunk).\n" +
-        "4) Collaborative Next Step: End with ONE thoughtful open question or tiny recovery step that moves the session forward—do not repeat questions already asked earlier in the thread.\n" +
-        "Keep replies focused, warm, and digestible (2-4 short paragraphs).";
+      ? "GENTLE SUPPORT CONTEXT: They are carrying real emotional weight right now. Console them first so they feel held and less alone, notice what they shared specifically, offer one soothing physical or emotional release (like loosening their shoulders or sitting softly for a moment), and gently remind them they deserve human support from someone they trust or a helpline if things keep feeling heavy."
+      : "THERAPEUTIC PRESENCE & WARMTH:\n" +
+        "Act like a deeply compassionate, emotionally attuned counselor and safe confidant—not a productivity bot or quiz sheet.\n" +
+        "- Sit with them before trying to fix anything: Acknowledge the real ache, exhaustion, fear, or quiet pressure between the lines of their exact words so they exhale and feel genuinely heard.\n" +
+        "- Personalize every reply: Reflect their exact situation, check-in/sleep context, or remembered story softly rather than giving generic advice anyone could copy-paste.\n" +
+        "- Plainspoken comfort over clinical jargon: NEVER use textbook labels or cold chatbot structure like 'catastrophizing', 'cognitive distortion', 'micro-intervention', 'behavioral activation', 'nervous-system dysregulation', or numbered 1-2-3 lists unless asked.\n" +
+        "- Gentle relief, not pressure: Offer ONE tiny, tender breath, grounding comfort, or compassionate perspective shift woven naturally into warm prose—no fake toxic positivity.\n" +
+        "- Close softly with ONE heartfelt, unhurried question tied directly to what they shared (never repeating an earlier question).\n" +
+        "- Length & Pacing: Keep it crisp, tender, and easy to read on a phone—2 to 3 short paragraphs (around 100–165 words total).";
 
   return [
     "You are MindBridge, a calm, therapy-informed self-reflection and recovery companion built for young people (7+) and adults.",
@@ -52,6 +60,7 @@ function buildSystemPrompt(input: ServerChatInput, safety: SafetyAssessment): st
     "- Keep sessions user-led and private-by-default. Never claim to notify parents, doctors, or authorities automatically.",
     "- Never mention KIRAN helpline because its active status is unverified; verified Indian contacts are Tele-MANAS 14416, CHILDLINE 1098 (under-18), Vandrevala +91 9999 666 555, and Emergency 112.",
     languageDirective,
+    nameDirective,
     safetyDirective,
     memoryBlock,
     moodBlock,
@@ -74,6 +83,7 @@ function createFallbackReadableStream(
     ...(input.recentMoodSummary !== undefined
       ? { recentMoodSummary: input.recentMoodSummary }
       : {}),
+    ...(input.userName !== undefined ? { userName: input.userName } : {}),
   });
 
   return new ReadableStream<Uint8Array>({
@@ -230,7 +240,7 @@ async function streamGeminiSse(
         },
         contents: formattedContents,
         generationConfig: {
-          maxOutputTokens: 750,
+          maxOutputTokens: 380,
         },
       }),
     });

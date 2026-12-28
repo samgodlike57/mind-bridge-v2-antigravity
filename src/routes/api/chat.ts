@@ -14,6 +14,7 @@ const chatRequestSchema = z.object({
     .max(30),
   memoryFacts: z.array(z.string().max(500)).max(20).default([]),
   recentMoodSummary: z.string().max(300).optional(),
+  userName: z.string().max(40).optional(),
 });
 
 export const Route = createFileRoute("/api/chat")({
@@ -50,6 +51,7 @@ export const Route = createFileRoute("/api/chat")({
             ...(parsed.data.recentMoodSummary !== undefined
               ? { recentMoodSummary: parsed.data.recentMoodSummary }
               : {}),
+            ...(parsed.data.userName?.trim() ? { userName: parsed.data.userName.trim() } : {}),
           },
           request.signal,
         );

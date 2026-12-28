@@ -46,16 +46,20 @@ export function AmbientCosmosCanvas({ palette, isDark, calmMotion }: AmbientCosm
     const prefersReduced =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isCoarsePointer =
+      typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
     const reduced = calmMotion || prefersReduced;
 
     let width = window.innerWidth;
     let height = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let isCompact = width <= 1020 || isCoarsePointer;
+    let dpr = Math.min(window.devicePixelRatio || 1, isCompact ? 1 : 1.5);
 
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      isCompact = width <= 1020 || isCoarsePointer;
+      dpr = Math.min(window.devicePixelRatio || 1, isCompact ? 1 : 1.5);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
@@ -65,7 +69,12 @@ export function AmbientCosmosCanvas({ palette, isDark, calmMotion }: AmbientCosm
 
     resize();
 
-    const count = reduced ? 24 : Math.min(68, Math.max(32, Math.floor((width * height) / 24000)));
+    const maxParticles = isCompact ? 14 : 46;
+    const count = reduced
+      ? isCompact
+        ? 10
+        : 20
+      : Math.min(maxParticles, Math.max(12, Math.floor((width * height) / 28000)));
     const particles: Particle[] = Array.from({ length: count }, (_, i) => ({
       x: Math.random() * width,
       y: Math.random() * height,
@@ -81,6 +90,7 @@ export function AmbientCosmosCanvas({ palette, isDark, calmMotion }: AmbientCosm
     const ripples: { x: number; y: number; r: number; alpha: number }[] = [];
 
     const onPointerMove = (e: PointerEvent) => {
+      if (isCompact) return;
       pointer.x = e.clientX;
       pointer.y = e.clientY;
       pointer.active = true;
@@ -91,9 +101,9 @@ export function AmbientCosmosCanvas({ palette, isDark, calmMotion }: AmbientCosm
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (reduced) return;
+      if (reduced || isCompact) return;
       ripples.push({ x: e.clientX, y: e.clientY, r: 8, alpha: 0.42 });
-      if (ripples.length > 5) ripples.shift();
+      if (ripples.length > 4) ripples.shift();
     };
 
     window.addEventListener("resize", resize);
@@ -103,12 +113,35 @@ export function AmbientCosmosCanvas({ palette, isDark, calmMotion }: AmbientCosm
 
     const colors = isDark ? PALETTE_DOT_RGB[palette].dark : PALETTE_DOT_RGB[palette].light;
     let rafId = 0;
+    let lastDrawTime = 0;
+    let scrollPauseUntil = 0;
+
+    const onScroll = () => {
+      if (isCompact) {
+        scrollPauseUntil = performance.now() + 180;
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
 
     const drawFrame = (timeMs: number) => {
+      if (document.hidden) {
+        if (!reduced) {
+          rafId = window.requestAnimationFrame(drawFrame);
+        }
+        return;
+      }
+
+      const minStep = isCompact ? 50 : 32;
+      if (!reduced && (timeMs - lastDrawTime < minStep || timeMs < scrollPauseUntil)) {
+        rafId = window.requestAnimationFrame(drawFrame);
+        return;
+      }
+      lastDrawTime = timeMs;
+
       ctx.clearRect(0, 0, width, height);
 
-      // Soft cursor luminescence halo
-      if (pointer.active && !reduced) {
+      // Soft cursor luminescence halo (desktop pointer only)
+      if (pointer.active && !reduced && !isCompact) {
         const halo = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 240);
         halo.addColorStop(0, `rgba(${colors[0]}, ${isDark ? 0.11 : 0.08})`);
         halo.addColorStop(0.55, `rgba(${colors[1]}, ${isDark ? 0.05 : 0.04})`);
@@ -139,7 +172,7 @@ export function AmbientCosmosCanvas({ palette, isDark, calmMotion }: AmbientCosm
           p.x += p.vx + Math.sin(timeMs * 0.0005 + p.phase) * 0.12;
           p.y += p.vy + Math.cos(timeMs * 0.0004 + p.phase) * 0.1;
 
-          if (pointer.active) {
+          if (pointer.active && !isCompact) {
             const dx = pointer.x - p.x;
             const dy = pointer.y - p.y;
             const dist = Math.hypot(dx, dy);
@@ -165,7 +198,7 @@ export function AmbientCosmosCanvas({ palette, isDark, calmMotion }: AmbientCosm
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
         ctx.fill();
 
-        if (!reduced) {
+        if (!reduced && !isCompact) {
           for (let j = i + 1; j < particles.length; j++) {
             const q = particles[j]!;
             const dist = Math.hypot(p.x - q.x, p.y - q.y);
@@ -196,6 +229,7 @@ export function AmbientCosmosCanvas({ palette, isDark, calmMotion }: AmbientCosm
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerleave", onPointerLeave);
       window.removeEventListener("pointerdown", onPointerDown);

@@ -139,7 +139,12 @@ export function ChatWorkspace({ threadId, initialStarter }: ChatWorkspaceProps) 
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [activeThread?.messages.length, streamForThread?.content]);
+  }, [activeThread?.messages.length]);
+
+  useEffect(() => {
+    if (!streamForThread?.content) return;
+    messagesEndRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
+  }, [streamForThread?.content]);
 
   const handleSend = useCallback(
     async (rawText: string) => {

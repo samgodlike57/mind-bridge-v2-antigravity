@@ -803,6 +803,9 @@ export function MindBridgeProvider({ children }: { children: ReactNode }) {
               messages: conversationWindow,
               memoryFacts: currentFacts,
               ...(recentMoodSummary ? { recentMoodSummary } : {}),
+              ...(activePreferences.displayAlias.trim()
+                ? { userName: activePreferences.displayAlias.trim() }
+                : {}),
             }),
           });
 
@@ -933,6 +936,7 @@ export function MindBridgeProvider({ children }: { children: ReactNode }) {
       return targetThread;
     },
     [
+      activePreferences.displayAlias,
       activePreferences.language,
       authUser,
       cloudCheckIns,
