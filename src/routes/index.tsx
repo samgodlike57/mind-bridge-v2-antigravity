@@ -3,15 +3,14 @@ import {
   ArrowRight,
   Brain,
   Check,
+  ClipboardCheck,
   Compass,
   FlaskConical,
   Heart,
   LifeBuoy,
   LockKeyhole,
   MessageCircleHeart,
-  Plus,
   Stethoscope,
-  Sun,
   Wind,
   X,
 } from "lucide-react";
@@ -62,19 +61,15 @@ function HomePage() {
     calmMotion,
     checkIns,
     threads,
-    smallWins,
     consentSatisfied,
     medicalHistory,
     saveCheckIn,
-    addSmallWin,
     toggleDemoMode,
   } = useMindBridge();
 
   const [quickMood, setQuickMood] = useState<1 | 2 | 3 | 4 | 5 | null>(null);
   const [quickNote, setQuickNote] = useState("");
   const [quickSavedText, setQuickSavedText] = useState("");
-  const [winInput, setWinInput] = useState("");
-  const [drawnWin, setDrawnWin] = useState<string | null>(null);
   const [showConsentInline, setShowConsentInline] = useState(false);
   const [pendingDestination, setPendingDestination] = useState<"chat" | "medical-history" | null>(
     null,
@@ -127,20 +122,6 @@ function HomePage() {
     setQuickSavedText(`Saved ${quickMood}/5 mood check-in to your timeline.`);
     setQuickMood(null);
     setQuickNote("");
-  }
-
-  function handleSaveWin(event: FormEvent) {
-    event.preventDefault();
-    if (!winInput.trim()) return;
-    addSmallWin(winInput);
-    setDrawnWin(winInput.trim());
-    setWinInput("");
-  }
-
-  function handleDrawRandomWin() {
-    if (smallWins.length === 0) return;
-    const pick = smallWins[Math.floor(Math.random() * smallWins.length)];
-    if (pick) setDrawnWin(pick.text);
   }
 
   return (
@@ -310,38 +291,32 @@ function HomePage() {
           )}
         </section>
 
-        <section className="home-wins-card glass-panel" aria-label="Small wins and comfort jar">
+        <section
+          className="home-wins-card home-quiz-card glass-panel"
+          aria-labelledby="home-quiz-title"
+        >
           <div className="home-pulse-header">
             <div>
-              <div className="card-kicker">SMALL WINS JAR</div>
-              <strong>One tiny steady moment today</strong>
+              <div className="card-kicker">MENTAL HEALTH SELF-CHECK</div>
+              <strong id="home-quiz-title">How have the past two weeks felt?</strong>
             </div>
-            {smallWins.length > 0 && (
-              <button type="button" className="inline-text-btn" onClick={handleDrawRandomWin}>
-                Remind me ({smallWins.length})
-              </button>
-            )}
+            <span>24 questions · 3–5 min</span>
           </div>
-          <form className="home-pulse-save-row" onSubmit={handleSaveWin}>
-            <Input
-              value={winInput}
-              onChange={(e) => setWinInput(e.target.value)}
-              placeholder="e.g., Took a walk, drank water"
-              maxLength={180}
-            />
-            <Button type="submit" variant="outline" size="sm" disabled={!winInput.trim()}>
-              <Plus size={14} /> Keep
-            </Button>
-          </form>
-          {drawnWin ? (
-            <div className="home-drawn-win glass-inset" role="status">
-              <Sun size={14} /> <span>&ldquo;{drawnWin}&rdquo;</span>
-            </div>
-          ) : (
-            <p className="home-wins-hint">
-              Save small steadying wins here so future-you can draw one on harder days.
-            </p>
-          )}
+          <p className="home-wins-hint">
+            A gentle, private check-in covering focus, anxiety, mood, and stress. You&apos;ll get a
+            quick, non-diagnostic report with self-care ideas at the end.
+          </p>
+          <ul className="home-quiz-tags" aria-label="Areas covered">
+            <li>Focus</li>
+            <li>Anxiety</li>
+            <li>Mood</li>
+            <li>Stress &amp; sleep</li>
+          </ul>
+          <Button asChild size="sm" className="home-quiz-btn">
+            <Link to="/quiz">
+              <ClipboardCheck size={15} /> Take the Quick Quiz <ArrowRight size={14} />
+            </Link>
+          </Button>
         </section>
       </div>
 
