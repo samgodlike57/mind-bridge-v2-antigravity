@@ -106,6 +106,14 @@ function HomePage() {
     void navigateToChatDestination(pendingDestination);
   }, [consentSatisfied, demoMode, navigateToChatDestination, pendingDestination]);
 
+  function openSoundscapes() {
+    if (soundsExpanding) return;
+    setSoundsExpanding(true);
+    window.setTimeout(() => {
+      void navigate({ to: "/sounds" });
+    }, 420);
+  }
+
   async function handleQuickCheckIn(event: FormEvent) {
     event.preventDefault();
     if (quickMood === null || !isReady) return;
@@ -114,13 +122,6 @@ function HomePage() {
       return;
     }
 
-    function openSoundscapes() {
-      if (soundsExpanding) return;
-      setSoundsExpanding(true);
-      window.setTimeout(() => {
-        void navigate({ to: "/sounds" });
-      }, 420);
-    }
     await saveCheckIn({
       mood: quickMood,
       sleepHours: null,
