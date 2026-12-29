@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { ArrowRight, LockKeyhole, Sparkles } from "lucide-react";
 import { MindBridgeLayout } from "@/components/mindbridge/layout";
 
@@ -23,6 +23,12 @@ export const Route = createFileRoute("/quiz")({
 });
 
 function QuizPage() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+
+  if (pathname !== "/quiz") {
+    return <Outlet />;
+  }
+
   return (
     <MindBridgeLayout active="quiz">
       <section className="page-intro screening-hub-intro" aria-labelledby="quiz-page-title">

@@ -20,6 +20,9 @@ describe("App routing", () => {
       "/support",
       "/account",
       "/about",
+      "/quiz",
+      "/quiz/quick",
+      "/quiz/comprehensive",
     ];
 
     for (const path of paths) {
