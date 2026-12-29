@@ -6894,6 +6894,212 @@
   margin-bottom: 14px;
 }
 
+.screening-hub-intro,
+.screening-catalog-intro {
+  max-width: 760px;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.screening-depth-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  max-width: 980px;
+  margin: 28px auto 0;
+}
+
+.screening-depth-card,
+.screening-test-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 26px;
+  border-radius: 22px;
+}
+
+.screening-depth-card {
+  min-height: 330px;
+  text-align: left;
+}
+
+.screening-depth-card:nth-child(2) {
+  background:
+    linear-gradient(135deg, color-mix(in oklab, var(--mb-selected), transparent 8%), var(--mb-glass)),
+    var(--mb-glass);
+}
+
+.screening-depth-icon,
+.screening-test-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--mb-selected);
+  color: var(--mb-primary-deep);
+}
+
+.screening-depth-badge,
+.screening-test-count {
+  justify-self: start;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--mb-primary), transparent 88%);
+  color: var(--mb-primary-deep);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.screening-depth-card h2,
+.screening-test-card h2 {
+  margin: 2px 0 0;
+  color: var(--mb-ink);
+  font-size: 22px;
+  font-weight: 680;
+  letter-spacing: -0.4px;
+}
+
+.screening-depth-card p,
+.screening-test-card p {
+  margin: 0;
+  color: var(--mb-muted);
+  line-height: 1.65;
+}
+
+.screening-depth-cta,
+.screening-test-card button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: auto;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.screening-hub-reassurance {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 760px;
+  margin: 20px auto 0;
+  color: var(--mb-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.screening-catalog {
+  display: grid;
+  gap: 22px;
+}
+
+.screening-mode-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 5px;
+  border: 1px solid color-mix(in oklab, var(--mb-primary), transparent 82%);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--mb-glass), var(--mb-sage) 12%);
+}
+
+.screening-mode-toggle a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: var(--mb-muted);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.screening-mode-toggle a span {
+  font-size: 10px;
+  opacity: 0.72;
+}
+
+.screening-mode-toggle a.active {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 8px 24px -18px var(--mb-glass-shadow);
+}
+
+.screening-test-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.screening-test-card {
+  min-height: 290px;
+}
+
+.screening-test-card button {
+  width: 100%;
+}
+
+.screening-back-link {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mb-muted);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+@media (max-width: 800px) {
+  .screening-depth-grid,
+  .screening-test-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .screening-depth-grid,
+  .screening-test-grid,
+  .screening-mode-toggle {
+    grid-template-columns: 1fr;
+  }
+
+  .screening-mode-toggle {
+    border-radius: 18px;
+  }
+
+  .screening-mode-toggle a {
+    border-radius: 14px;
+  }
+
+  .screening-depth-card,
+  .screening-test-card {
+    min-height: 0;
+  }
+
+  .screening-hub-reassurance {
+    align-items: flex-start;
+  }
+}
+
 .quiz-card,
 .quiz-analyzing,
 .quiz-report-summary,

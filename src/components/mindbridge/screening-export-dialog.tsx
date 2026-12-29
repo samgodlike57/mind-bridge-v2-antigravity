@@ -7,22 +7,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { buildReportText, type AnswerValue, type QuizReport } from "@/lib/screening-quiz";
-
 interface ScreeningExportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  report: QuizReport;
-  answers: Record<string, AnswerValue>;
+  reportText: string;
+  answerCount: number;
   onBeforePrint: () => void;
+  onRetake: () => void;
 }
 
 export function ScreeningExportDialog({
   open,
   onOpenChange,
-  report,
-  answers,
+  reportText,
+  answerCount,
   onBeforePrint,
+  onRetake,
 }: ScreeningExportDialogProps) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
 
@@ -34,9 +34,7 @@ export function ScreeningExportDialog({
 
   async function handleCopy() {
     try {
-      await navigator.clipboard.writeText(
-        buildReportText(report, answers, { includeAnswers: true }),
-      );
+      await navigator.clipboard.writeText(reportText);
       setCopyState("copied");
     } catch {
       setCopyState("error");
@@ -44,8 +42,8 @@ export function ScreeningExportDialog({
   }
 
   const mailtoHref = `mailto:?subject=${encodeURIComponent(
-    "My MindBridge Mental Health Self-Check results",
-  )}&body=${encodeURIComponent(buildReportText(report, answers))}`;
+    "My MindBridge mental wellness screening results",
+  )}&body=${encodeURIComponent(reportText)}`;
 
   return (
     <Dialog
@@ -84,7 +82,7 @@ export function ScreeningExportDialog({
               <small>
                 {copyState === "error"
                   ? "Copy was blocked by your browser. Try Print instead."
-                  : "Scores, key patterns, next steps, and all 24 answers."}
+                  : `Scores, key patterns, next steps, and all ${answerCount} answers.`}
               </small>
             </span>
           </button>
@@ -95,6 +93,13 @@ export function ScreeningExportDialog({
               <small>Opens your email app with a pre-filled summary.</small>
             </span>
           </a>
+          <button type="button" className="quiz-export-option" onClick={onRetake}>
+            <Check size={18} aria-hidden="true" />
+            <span>
+              <strong>Retake this screening</strong>
+              <small>Start the same test again with fresh answers.</small>
+            </span>
+          </button>
         </div>
         <span className="sr-only" role="status" aria-live="polite">
           {copyState === "copied" ? "Summary copied to clipboard" : ""}

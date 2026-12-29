@@ -21,6 +21,8 @@ import { Route as ApiMedicalHistoryRouteImport } from './routes/api/medical-hist
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
 import { Route as ChatThreadIdRouteImport } from './routes/chat/$threadId'
+import { Route as QuizComprehensiveRouteImport } from './routes/quiz.comprehensive'
+import { Route as QuizQuickRouteImport } from './routes/quiz.quick'
 import { Route as ApiAccountDeleteRouteImport } from './routes/api/account/delete'
 
 const IndexRoute = IndexRouteImport.update({
@@ -83,6 +85,16 @@ const ChatThreadIdRoute = ChatThreadIdRouteImport.update({
   path: '/chat/$threadId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuizComprehensiveRoute = QuizComprehensiveRouteImport.update({
+  id: '/comprehensive',
+  path: '/comprehensive',
+  getParentRoute: () => QuizRoute,
+} as any)
+const QuizQuickRoute = QuizQuickRouteImport.update({
+  id: '/quick',
+  path: '/quick',
+  getParentRoute: () => QuizRoute,
+} as any)
 const ApiAccountDeleteRoute = ApiAccountDeleteRouteImport.update({
   id: '/api/account/delete',
   path: '/api/account/delete',
@@ -95,12 +107,14 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/check-in': typeof CheckInRoute
   '/pause': typeof PauseRoute
-  '/quiz': typeof QuizRoute
+  '/quiz': typeof QuizRouteWithChildren
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
   '/api/medical-history': typeof ApiMedicalHistoryRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
+  '/quiz/comprehensive': typeof QuizComprehensiveRoute
+  '/quiz/quick': typeof QuizQuickRoute
   '/chat/': typeof ChatIndexRoute
   '/api/account/delete': typeof ApiAccountDeleteRoute
 }
@@ -110,12 +124,14 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/check-in': typeof CheckInRoute
   '/pause': typeof PauseRoute
-  '/quiz': typeof QuizRoute
+  '/quiz': typeof QuizRouteWithChildren
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
   '/api/medical-history': typeof ApiMedicalHistoryRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
+  '/quiz/comprehensive': typeof QuizComprehensiveRoute
+  '/quiz/quick': typeof QuizQuickRoute
   '/chat': typeof ChatIndexRoute
   '/api/account/delete': typeof ApiAccountDeleteRoute
 }
@@ -126,12 +142,14 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/check-in': typeof CheckInRoute
   '/pause': typeof PauseRoute
-  '/quiz': typeof QuizRoute
+  '/quiz': typeof QuizRouteWithChildren
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
   '/api/medical-history': typeof ApiMedicalHistoryRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
+  '/quiz/comprehensive': typeof QuizComprehensiveRoute
+  '/quiz/quick': typeof QuizQuickRoute
   '/chat/': typeof ChatIndexRoute
   '/api/account/delete': typeof ApiAccountDeleteRoute
 }
@@ -149,6 +167,8 @@ export interface FileRouteTypes {
     | '/api/medical-history'
     | '/api/transcribe'
     | '/chat/$threadId'
+    | '/quiz/comprehensive'
+    | '/quiz/quick'
     | '/chat/'
     | '/api/account/delete'
   fileRoutesByTo: FileRoutesByTo
@@ -164,6 +184,8 @@ export interface FileRouteTypes {
     | '/api/medical-history'
     | '/api/transcribe'
     | '/chat/$threadId'
+    | '/quiz/comprehensive'
+    | '/quiz/quick'
     | '/chat'
     | '/api/account/delete'
   id:
@@ -179,6 +201,8 @@ export interface FileRouteTypes {
     | '/api/medical-history'
     | '/api/transcribe'
     | '/chat/$threadId'
+    | '/quiz/comprehensive'
+    | '/quiz/quick'
     | '/chat/'
     | '/api/account/delete'
   fileRoutesById: FileRoutesById
@@ -189,7 +213,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   CheckInRoute: typeof CheckInRoute
   PauseRoute: typeof PauseRoute
-  QuizRoute: typeof QuizRoute
+  QuizRoute: typeof QuizRouteWithChildren
   SupportRoute: typeof SupportRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiMedicalHistoryRoute: typeof ApiMedicalHistoryRoute
@@ -285,6 +309,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatThreadIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/quiz/comprehensive': {
+      id: '/quiz/comprehensive'
+      path: '/comprehensive'
+      fullPath: '/quiz/comprehensive'
+      preLoaderRoute: typeof QuizComprehensiveRouteImport
+      parentRoute: typeof QuizRoute
+    }
+    '/quiz/quick': {
+      id: '/quiz/quick'
+      path: '/quick'
+      fullPath: '/quiz/quick'
+      preLoaderRoute: typeof QuizQuickRouteImport
+      parentRoute: typeof QuizRoute
+    }
     '/api/account/delete': {
       id: '/api/account/delete'
       path: '/api/account/delete'
@@ -295,13 +333,25 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface QuizRouteChildren {
+  QuizComprehensiveRoute: typeof QuizComprehensiveRoute
+  QuizQuickRoute: typeof QuizQuickRoute
+}
+
+const QuizRouteChildren: QuizRouteChildren = {
+  QuizComprehensiveRoute: QuizComprehensiveRoute,
+  QuizQuickRoute: QuizQuickRoute,
+}
+
+const QuizRouteWithChildren = QuizRoute._addFileChildren(QuizRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   AccountRoute: AccountRoute,
   CheckInRoute: CheckInRoute,
   PauseRoute: PauseRoute,
-  QuizRoute: QuizRoute,
+  QuizRoute: QuizRouteWithChildren,
   SupportRoute: SupportRoute,
   ApiChatRoute: ApiChatRoute,
   ApiMedicalHistoryRoute: ApiMedicalHistoryRoute,

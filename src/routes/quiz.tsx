@@ -1,6 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, LockKeyhole, Sparkles } from "lucide-react";
 import { MindBridgeLayout } from "@/components/mindbridge/layout";
-import { ScreeningQuiz } from "@/components/mindbridge/screening-quiz";
 
 export const Route = createFileRoute("/quiz")({
   head: () => ({
@@ -9,12 +9,12 @@ export const Route = createFileRoute("/quiz")({
       {
         name: "description",
         content:
-          "A private 24-question, non-diagnostic self-check covering focus, anxiety, mood, and stress, with a printable quick report.",
+          "Choose a private, free, non-diagnostic mental wellness screening at your preferred depth.",
       },
       { property: "og:title", content: "Mental Health Self-Check — MindBridge" },
       {
         property: "og:description",
-        content: "A 3–5 minute check-in on focus, anxiety, mood, and stress.",
+        content: "Quick 7-question or comprehensive 24-question mental wellness screenings.",
       },
       { property: "og:type", content: "website" },
     ],
@@ -25,17 +25,46 @@ export const Route = createFileRoute("/quiz")({
 function QuizPage() {
   return (
     <MindBridgeLayout active="quiz">
-      <section className="page-intro quiz-intro" aria-labelledby="quiz-page-title">
+      <section className="page-intro screening-hub-intro" aria-labelledby="quiz-page-title">
         <div className="eyebrow">
-          <span /> NON-DIAGNOSTIC SELF-CHECK · ANSWERS STAY ON THIS DEVICE
+          <span /> MENTAL HEALTH SCREENING HUB · PRIVATE & NON-DIAGNOSTIC
         </div>
-        <h1 id="quiz-page-title">Mental Health Self-Check</h1>
+        <h1 id="quiz-page-title">Choose your screening depth</h1>
         <p>
-          24 short questions about the past two weeks. There are no right or wrong answers—just
-          pick what feels closest to your experience.
+          Start with a focused snapshot or explore a fuller picture of your mental wellness.
+          Choose the pace that feels right for you today.
         </p>
       </section>
-      <ScreeningQuiz />
+      <section className="screening-depth-grid" aria-label="Choose a screening depth">
+        <article className="screening-depth-card glass-panel">
+          <div className="screening-depth-icon" aria-hidden="true">
+            <Sparkles size={22} />
+          </div>
+          <span className="screening-depth-badge">7 Questions • ~1–2 mins</span>
+          <h2>Quick Check-In</h2>
+          <p>A focused snapshot to quickly check in on specific mental wellness patterns.</p>
+          <Link to="/quiz/quick" className="screening-depth-cta">
+            Browse Quick Screenings <ArrowRight size={16} />
+          </Link>
+        </article>
+        <article className="screening-depth-card glass-panel">
+          <div className="screening-depth-icon" aria-hidden="true">
+            <Sparkles size={22} />
+          </div>
+          <span className="screening-depth-badge">24 Questions • ~4–5 mins</span>
+          <h2>Comprehensive Screening</h2>
+          <p>
+            An in-depth, multi-faceted evaluation for deeper symptom insight and a fuller report.
+          </p>
+          <Link to="/quiz/comprehensive" className="screening-depth-cta">
+            Browse Comprehensive Screenings <ArrowRight size={16} />
+          </Link>
+        </article>
+      </section>
+      <p className="screening-hub-reassurance">
+        <LockKeyhole size={15} aria-hidden="true" />
+        All screenings are private, free, and non-diagnostic. Your answers stay on this device.
+      </p>
     </MindBridgeLayout>
   );
 }

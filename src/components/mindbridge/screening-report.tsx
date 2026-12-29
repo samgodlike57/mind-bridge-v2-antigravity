@@ -11,25 +11,29 @@ import {
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import {
-  actionPlan,
-  answersByDomain,
-  domainInterpretation,
-  isCrisisLevel,
-  keySymptomPatterns,
-  primaryDomain,
+  answerLabel,
+  keyPatterns,
   saveScreeningResult,
-  TIER_BANDS,
+  tierForScore,
   type AnswerValue,
-  type QuizReport,
+  type ScreeningReportData,
   type SymptomTier,
-} from "@/lib/screening-quiz";
+} from "@/data/screeningTests";
 import { ScreeningExportDialog } from "./screening-export-dialog";
 
 interface ScreeningReportProps {
-  report: QuizReport;
+  report: ScreeningReportData;
   answers: Record<string, AnswerValue>;
+  onTakeAnother: () => void;
   onRetake: () => void;
 }
+
+const TIER_BANDS: readonly { tier: SymptomTier; min: number; max: number; meaning: string }[] = [
+  { tier: "Minimal", min: 0, max: 25, meaning: "Few symptoms showed up often." },
+  { tier: "Mild", min: 26, max: 50, meaning: "Some symptoms appear on several days." },
+  { tier: "Moderate", min: 51, max: 75, meaning: "Symptoms may be affecting daily life." },
+  { tier: "Elevated", min: 76, max: 100, meaning: "Symptoms are frequent; professional support is recommended." },
+];
 
 function TierBadge({ tier }: { tier: SymptomTier }) {
   return <span className={`quiz-tier-badge tier-${tier.toLowerCase()}`}>{tier}</span>;
@@ -42,20 +46,63 @@ function scrollToId(id: string) {
     ?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
 }
 
-export function ScreeningReport({ report, answers, onRetake }: ScreeningReportProps) {
+export function ScreeningReport({
+  report,
+  answers,
+  onTakeAnother,
+  onRetake,
+}: ScreeningReportProps) {
   const [exportOpen, setExportOpen] = useState(false);
   const [answersOpen, setAnswersOpen] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saveError, setSaveError] = useState(false);
   const answersHeadingRef = useRef<HTMLHeadingElement>(null);
+  const patterns = useMemo(
+    () => keyPatterns(report.test, report.mode, answers),
+    [report.test, report.mode, answers],
+  );
+  const modeName = report.mode === "quick" ? "Quick Check-In" : "Comprehensive Screening";
+  const crisis = report.overallTier === "Elevated";
 
-  const primary = useMemo(() => primaryDomain(report), [report]);
-  const crisis = useMemo(() => isCrisisLevel(report, answers), [report, answers]);
-  const patterns = useMemo(() => keySymptomPatterns(answers), [answers]);
-  const steps = useMemo(() => actionPlan(report), [report]);
-  const grouped = useMemo(() => answersByDomain(answers), [answers]);
-
-  const markerPercent = Math.min(100, (report.overallScore / report.overallMax) * 100);
+  const reportText = useMemo(() => {
+    const lines = [
+      `MindBridge — ${report.test.name}`,
+      `${modeName} · ${report.overallScore} / ${report.overallMax}`,
+      `Overall: ${report.overallTier} symptom patterns`,
+      "",
+      "Domain breakdown:",
+      ...report.domains.map((item) => `- ${item.domain.title}: ${item.score} / ${item.max}`),
+      "",
+      "Key symptom patterns:",
+      ...(patterns.length
+        ? patterns.map((item) => `- ${item.question.text} — ${item.label}`)
+        : ["- None reported at high frequency."]),
+      "",
+      "Recommended next steps:",
+      ...report.test.recommendations.map((item) => `- ${item}`),
+      "",
+      "All answers:",
+      ...report.test.domains.flatMap((domain) =>
+        report.test.domains
+          .filter((item) => item.id === domain.id)
+          .flatMap(() => {
+            const items = report.test
+              ? (report.mode === "quick"
+                  ? report.test.quickQuestions
+                  : report.test.comprehensiveQuestions
+                ).filter((item) => item.domainId === domain.id)
+              : [];
+            return [
+              domain.title,
+              ...items.map((item) => `- ${item.text} — ${answerLabel(answers[item.id] ?? 0)}`),
+            ];
+          }),
+      ),
+      "",
+      "This is an educational self-check, not a diagnosis.",
+    ];
+    return lines.join("\n");
+  }, [report, answers, patterns, modeName]);
 
   function handleShowAnswers() {
     setAnswersOpen(true);
@@ -80,17 +127,21 @@ export function ScreeningReport({ report, answers, onRetake }: ScreeningReportPr
     }
   }
 
+  const markerPercent = report.overallPercent;
+
   return (
     <div className="quiz-report" aria-labelledby="quiz-report-title">
       <section className="quiz-hero">
-        <p className="quiz-hero-kicker">Your Results — Mental Health Self-Check:</p>
+        <p className="quiz-hero-kicker">
+          Your Results — {report.test.name} ({modeName})
+        </p>
         <h2 id="quiz-report-title" className="quiz-hero-title">
           {report.overallTier} Symptom Patterns
         </h2>
         <p className="quiz-hero-tag">
-          {primary
-            ? `Primary area noted: ${primary.domain.shortTitle}`
-            : "No single area stood out in your answers"}
+          {report.topDomains[0]
+            ? `Primary area noted: ${report.topDomains[0].domain.shortTitle}`
+            : "No single area stood out"}
         </p>
       </section>
 
@@ -110,8 +161,8 @@ export function ScreeningReport({ report, answers, onRetake }: ScreeningReportPr
         >
           Your answers
         </button>
-        <button type="button" className="quiz-pill" onClick={onRetake}>
-          Take quiz again
+        <button type="button" className="quiz-pill" onClick={onTakeAnother}>
+          Take another mental health test
         </button>
         <button
           type="button"
@@ -120,7 +171,7 @@ export function ScreeningReport({ report, answers, onRetake }: ScreeningReportPr
         >
           {savedAt ? (
             <>
-              <Check size={16} aria-hidden="true" /> Saved to your device
+              <Check size={16} aria-hidden="true" /> Saved
             </>
           ) : (
             "Save results"
@@ -131,7 +182,7 @@ export function ScreeningReport({ report, answers, onRetake }: ScreeningReportPr
             ? "Couldn’t save—your browser may be blocking storage."
             : savedAt
               ? `Saved at ${savedAt}. Only this browser can see it.`
-              : "Saves a private snapshot to this browser only."}
+              : "Saves test, mode, score, date, and answers to this browser."}
         </p>
       </nav>
 
@@ -142,38 +193,22 @@ export function ScreeningReport({ report, answers, onRetake }: ScreeningReportPr
             <h3 id="quiz-alert-title">You don’t have to carry this alone</h3>
           </div>
           <p>
-            Some of your answers suggest you’re going through a lot right now. If you are thinking
-            about hurting yourself or feel unsafe, please reach out right now—these lines are free
-            and confidential.
+            Your answers suggest elevated symptom patterns. If you feel unsafe or are thinking
+            about hurting yourself, please reach out now. These services are free and
+            confidential.
           </p>
           <div className="quiz-alert-grid">
             <div className="quiz-alert-region">
               <strong>India</strong>
               <ul>
-                <li>
-                  Tele-MANAS (24/7 Govt Helpline): <a href="tel:14416">14416</a> or{" "}
-                  <a href="tel:18008914416">1-800-891-4416</a>
-                </li>
-                <li>
-                  Kiran Mental Health Helpline: <a href="tel:18005990019">1800-599-0019</a>
-                </li>
-                <li>
-                  Emergency: <a href="tel:112">112</a>
-                </li>
+                <li>Tele-MANAS: <a href="tel:14416">14416</a></li>
+                <li>Kiran: <a href="tel:18005990019">1800-599-0019</a></li>
               </ul>
             </div>
             <div className="quiz-alert-region">
-              <strong>International / US</strong>
+              <strong>United States</strong>
               <ul>
-                <li>
-                  988 Suicide &amp; Crisis Lifeline: call or text <a href="tel:988">988</a> ·{" "}
-                  <a href="https://988lifeline.org" target="_blank" rel="noreferrer">
-                    988lifeline.org
-                  </a>
-                </li>
-                <li>
-                  Crisis Text Line: text <a href="sms:741741?&body=MHA">“MHA” to 741741</a>
-                </li>
+                <li>988 Suicide &amp; Crisis Lifeline: <a href="tel:988">988</a></li>
               </ul>
             </div>
           </div>
@@ -185,23 +220,14 @@ export function ScreeningReport({ report, answers, onRetake }: ScreeningReportPr
             <h3 id="quiz-alert-title">Keep looking after yourself</h3>
           </div>
           <p>
-            Your answers don’t point to urgent concerns right now. Small, steady habits help keep it
-            that way. Consider talking to a counselor if symptoms last more than a few weeks, start
-            affecting school, work, or relationships, or if you simply want someone to talk to.
+            Your answers do not point to urgent concerns right now. If symptoms persist or begin
+            affecting school, work, relationships, or sleep, consider talking with a trusted person
+            or qualified professional.
           </p>
           <ul className="quiz-alert-links">
-            <li>
-              <Link to="/pause">Small pause &amp; breathing tools</Link>
-            </li>
-            <li>
-              <Link to="/check-in">Track mood &amp; sleep in Daily check-in</Link>
-            </li>
-            <li>
-              <Link to="/chat">Talk it through in Reflect chat</Link>
-            </li>
-            <li>
-              Need to talk? Tele-MANAS <a href="tel:14416">14416</a> (24/7, free)
-            </li>
+            <li><Link to="/pause">Small pause &amp; breathing tools</Link></li>
+            <li><Link to="/check-in">Track mood &amp; sleep in Daily check-in</Link></li>
+            <li><Link to="/chat">Talk it through in Reflect chat</Link></li>
           </ul>
         </section>
       )}
@@ -212,19 +238,14 @@ export function ScreeningReport({ report, answers, onRetake }: ScreeningReportPr
         aria-labelledby="quiz-score-title"
       >
         <div className="card-kicker">SECTION A · ABOUT YOUR SCORE</div>
-        <h3 id="quiz-score-title">
-          Your score: {report.overallScore} / {report.overallMax}
-        </h3>
+        <h3 id="quiz-score-title">Your score: {report.overallScore} / {report.overallMax}</h3>
         <p className="quiz-report-summary-copy">{report.summary}</p>
-
         <div className="quiz-scale" aria-hidden="true">
           <div className="quiz-scale-track">
             {TIER_BANDS.map((band) => (
               <span
                 key={band.tier}
-                className={`quiz-scale-seg tier-${band.tier.toLowerCase()}${
-                  band.tier === report.overallTier ? " is-current" : ""
-                }`}
+                className={`quiz-scale-seg tier-${band.tier.toLowerCase()}${band.tier === report.overallTier ? " is-current" : ""}`}
                 style={{ flexGrow: band.max - band.min + 1 }}
               />
             ))}
@@ -233,49 +254,40 @@ export function ScreeningReport({ report, answers, onRetake }: ScreeningReportPr
           <div className="quiz-scale-labels">
             {TIER_BANDS.map((band) => (
               <span key={band.tier} style={{ flexGrow: band.max - band.min + 1 }}>
-                {band.tier}
-                <small>
-                  {band.min}–{band.max}
-                </small>
+                {band.tier}<small>{band.min}–{band.max}%</small>
               </span>
             ))}
           </div>
         </div>
-        <p className="sr-only">
-          Score scale: Minimal 0–17, Mild 18–32, Moderate 33–48, Elevated 49–72. Your score of{" "}
-          {report.overallScore} is in the {report.overallTier} range.
-        </p>
         <p className="quiz-band-meaning">
           <strong>{report.overallTier} range:</strong>{" "}
-          {TIER_BANDS.find((b) => b.tier === report.overallTier)?.meaning}
+          {TIER_BANDS.find((band) => band.tier === report.overallTier)?.meaning}
         </p>
-
         <ul className="quiz-domain-grid">
-          {report.domains.map((d) => (
-            <li key={d.domain.id} className="quiz-domain-card glass-inset">
+          {report.domains.map((domain) => (
+            <li key={domain.domain.id} className="quiz-domain-card glass-inset">
               <div className="quiz-domain-row-head">
-                <strong>{d.domain.title}</strong>
-                <TierBadge tier={d.tier} />
+                <strong>{domain.domain.title}</strong>
+                <TierBadge tier={domain.tier} />
               </div>
               <div className="quiz-domain-bar-row">
                 <div
                   className="quiz-bar-track"
                   role="meter"
-                  aria-label={`${d.domain.title} score`}
+                  aria-label={`${domain.domain.title} score`}
                   aria-valuemin={0}
-                  aria-valuemax={d.max}
-                  aria-valuenow={d.score}
+                  aria-valuemax={domain.max}
+                  aria-valuenow={domain.score}
                 >
                   <span
-                    className={`tier-${d.tier.toLowerCase()}`}
-                    style={{ width: `${Math.max(d.percent, 2)}%` }}
+                    className={`tier-${domain.tier.toLowerCase()}`}
+                    style={{ width: `${Math.max(domain.percent, 2)}%` }}
                   />
                 </div>
                 <span className="quiz-domain-score">
-                  {d.score} / {d.max} · {d.percent}%
+                  {domain.score} / {domain.max} · {domain.percent}%
                 </span>
               </div>
-              <p className="quiz-domain-copy">{domainInterpretation(d, answers)}</p>
             </li>
           ))}
         </ul>
@@ -286,41 +298,20 @@ export function ScreeningReport({ report, answers, onRetake }: ScreeningReportPr
         <h3 id="quiz-patterns-title">What showed up most often</h3>
         {patterns.length === 0 ? (
           <p className="quiz-report-summary-copy">
-            None of your answers were marked “more than half the days” or “nearly every day.” That’s
-            a good sign—symptoms appear to be infrequent right now. Keep protecting the sleep,
-            movement, and connection habits that help you feel steady.
+            None of your answers were marked “more than half the days” or “nearly every day.”
           </p>
         ) : (
-          <>
-            <p className="quiz-report-summary-copy">
-              These are the experiences you marked as happening more than half the days or nearly
-              every day, along with how patterns like these commonly affect daily life. This is
-              insight, not a diagnosis.
-            </p>
-            <div className="quiz-pattern-groups">
-              {patterns.map((group) => (
-                <div key={group.domain.id} className="quiz-pattern-group">
-                  <h4>
-                    {group.domain.shortTitle}
-                    <span>
-                      {group.items.length} {group.items.length === 1 ? "item" : "items"}
-                    </span>
-                  </h4>
-                  <ul>
-                    {group.items.map((item) => (
-                      <li key={item.question.id} className="quiz-pattern-item glass-inset">
-                        <div className="quiz-pattern-item-head">
-                          <strong>{item.question.text}</strong>
-                          <span className={`quiz-answer-badge v${item.value}`}>{item.label}</span>
-                        </div>
-                        <p>{item.impact}</p>
-                      </li>
-                    ))}
-                  </ul>
+          <div className="quiz-pattern-groups">
+            {patterns.map((item) => (
+              <div key={item.question.id} className="quiz-pattern-item glass-inset">
+                <div className="quiz-pattern-item-head">
+                  <strong>{item.question.text}</strong>
+                  <span className={`quiz-answer-badge v${item.value}`}>{item.label}</span>
                 </div>
-              ))}
-            </div>
-          </>
+                <p>{item.question.impact}</p>
+              </div>
+            ))}
+          </div>
         )}
       </section>
 
@@ -328,28 +319,22 @@ export function ScreeningReport({ report, answers, onRetake }: ScreeningReportPr
         <div className="card-kicker">SECTION C · PERSONALIZED NEXT STEPS</div>
         <h3 id="quiz-plan-title">Your action plan</h3>
         <ol className="quiz-plan-list">
-          {steps.map((step) => (
-            <li key={step.text}>
+          {report.test.recommendations.map((text) => (
+            <li key={text}>
               <Sprout size={16} aria-hidden="true" />
-              <div>
-                <span className="quiz-plan-tag">{step.domainTitle}</span>
-                <p>{step.text}</p>
-              </div>
+              <div><span className="quiz-plan-tag">{report.test.name}</span><p>{text}</p></div>
             </li>
           ))}
         </ol>
         <p className="quiz-next-step-note">
           Want to talk it over? Open <Link to="/chat">Reflect chat</Link> or log patterns in{" "}
-          <Link to="/check-in">Daily check-in</Link>.{" "}
-          <Link to="/support">More support options</Link>.
+          <Link to="/check-in">Daily check-in</Link>.
         </p>
         <aside className="quiz-disclaimer glass-inset" aria-label="Important disclaimer">
           <Info size={16} aria-hidden="true" />
           <p>
             <strong>This is not a diagnosis.</strong> This self-check is for educational
-            self-reflection and is inspired by Mental Health America’s screening approach. It only
-            reflects your answers about the past two weeks. It’s a helpful starting point to share
-            with a qualified mental health professional, who can give you a proper assessment.
+            self-reflection and is inspired by Mental Health America’s screening approach.
           </p>
         </aside>
       </section>
@@ -362,7 +347,7 @@ export function ScreeningReport({ report, answers, onRetake }: ScreeningReportPr
         <button
           type="button"
           className="quiz-answers-toggle"
-          onClick={() => setAnswersOpen((o) => !o)}
+          onClick={() => setAnswersOpen((open) => !open)}
           aria-expanded={answersOpen}
           aria-controls="quiz-answers-panel"
         >
@@ -372,32 +357,23 @@ export function ScreeningReport({ report, answers, onRetake }: ScreeningReportPr
               Question-by-question review
             </h3>
           </span>
-          <ChevronDown
-            size={20}
-            aria-hidden="true"
-            className={`quiz-answers-chevron${answersOpen ? " is-open" : ""}`}
-          />
+          <ChevronDown size={20} aria-hidden="true" className={`quiz-answers-chevron${answersOpen ? " is-open" : ""}`} />
         </button>
         <div
           id="quiz-answers-panel"
           className={`quiz-answers-panel${answersOpen ? " is-open" : ""}`}
         >
-          {grouped.map((group) => (
-            <div key={group.domain.id} className="quiz-answer-group">
-              <h4>{group.domain.title}</h4>
-              <ul>
-                {group.items.map((item) => (
-                  <li key={item.question.id} className={`quiz-answer-row v${item.value}`}>
-                    <span className="quiz-answer-q">{item.question.text}</span>
-                    <span className={`quiz-answer-badge v${item.value}`}>
-                      {item.label}
-                      <b>{item.value}</b>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          {(report.mode === "quick" ? report.test.quickQuestions : report.test.comprehensiveQuestions).map(
+            (item) => (
+              <div key={item.id} className={`quiz-answer-row v${answers[item.id] ?? 0}`}>
+                <span className="quiz-answer-q">{item.text}</span>
+                <span className={`quiz-answer-badge v${answers[item.id] ?? 0}`}>
+                  {answerLabel(answers[item.id] ?? 0)}
+                  <b>{answers[item.id] ?? 0}</b>
+                </span>
+              </div>
+            ),
+          )}
         </div>
       </section>
 
@@ -411,9 +387,10 @@ export function ScreeningReport({ report, answers, onRetake }: ScreeningReportPr
       <ScreeningExportDialog
         open={exportOpen}
         onOpenChange={setExportOpen}
-        report={report}
-        answers={answers}
+        reportText={reportText}
+        answerCount={report.mode === "quick" ? 7 : 24}
         onBeforePrint={() => setAnswersOpen(true)}
+        onRetake={onRetake}
       />
     </div>
   );
