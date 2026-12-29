@@ -31,7 +31,15 @@ import { useMindBridge } from "./mindbridge-provider";
 import { QuickVeil } from "./quick-veil";
 import { SiteGuideDialog } from "./site-guide-dialog";
 
-type MindBridgePage = "home" | "chat" | "check-in" | "pause" | "support" | "account" | "about";
+type MindBridgePage =
+  | "home"
+  | "chat"
+  | "check-in"
+  | "pause"
+  | "support"
+  | "account"
+  | "about"
+  | "quiz";
 
 const navigation = [
   { id: "home", to: "/", label: "Home", icon: Brain },
