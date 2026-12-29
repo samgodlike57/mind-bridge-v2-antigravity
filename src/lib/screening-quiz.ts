@@ -323,3 +323,284 @@ export function scoreQuiz(answers: Record<string, AnswerValue>): QuizReport {
     summary: buildSummary(tier, topDomains),
   };
 }
+
+export const TIER_BANDS: readonly {
+  tier: SymptomTier;
+  min: number;
+  max: number;
+  meaning: string;
+}[] = [
+  {
+    tier: "Minimal",
+    min: 0,
+    max: 17,
+    meaning: "Few symptoms showed up often. Day-to-day life seems mostly manageable.",
+  },
+  {
+    tier: "Mild",
+    min: 18,
+    max: 32,
+    meaning: "Some symptoms appear on several days. Worth noticing and supporting with self-care.",
+  },
+  {
+    tier: "Moderate",
+    min: 33,
+    max: 48,
+    meaning:
+      "Symptoms show up regularly and may be affecting school, work, sleep, or relationships.",
+  },
+  {
+    tier: "Elevated",
+    min: 49,
+    max: 72,
+    meaning: "Symptoms are frequent across areas. Talking with a professional soon is recommended.",
+  },
+];
+
+const QUESTION_IMPACT: Record<string, string> = {
+  f1: "When attention slips this often, reading, lectures, and conversations can take twice the effort and leave you feeling behind.",
+  f2: "Difficulty starting tasks often builds a cycle of pressure and guilt, even when you genuinely care about the outcome.",
+  f3: "Losing track of deadlines and items can create constant low-level stress and make your days feel unpredictable.",
+  f4: "Physical restlessness can make long classes, meetings, or study sessions feel draining rather than productive.",
+  f5: "Frequent small mistakes from a wandering mind can chip away at confidence, even when you know the material.",
+  f6: "Starting many things but finishing few can leave a growing pile of open loops that weighs on your energy.",
+  a1: "Feeling on edge this often keeps your body in a state of alert, which can be tiring by the end of the day.",
+  a2: "Worry that’s hard to switch off can crowd out rest, focus, and the things you’d normally enjoy.",
+  a3: "Worrying about many different things at once can make even ordinary decisions feel heavy.",
+  a4: "Not being able to relax—even with free time—means recovery time may not actually feel restful.",
+  a5: "Restlessness that makes it hard to sit still often goes hand in hand with racing thoughts and tension.",
+  a6: "A frequent sense that something awful might happen can make it harder to feel safe or settled day to day.",
+  m1: "Losing interest in things you usually enjoy can quietly remove the activities that normally refuel you.",
+  m2: "Feeling down or hopeless this often is important to talk about—it can color how you see yourself and your future.",
+  m3: "Ongoing low energy, even after rest, can make small tasks feel big and reduce time for things that matter to you.",
+  m4: "Harsh self-judgment can lower motivation and make it harder to ask for help when you need it.",
+  m5: "Changes in appetite can affect energy, mood, and concentration across the whole day.",
+  m6: "Feeling numb or that nothing matters is a signal worth sharing with someone you trust or a professional.",
+  s1: "Poor or unrefreshing sleep affects nearly everything else—mood, focus, patience, and resilience to stress.",
+  s2: "Feeling overwhelmed by your to-do list can make it hard to know where to start, which adds even more pressure.",
+  s3: "Feeling emotionally used up is a common sign of burnout and suggests your demands are outpacing your recovery.",
+  s4: "Physical stress signals like headaches or stomach upset are your body’s way of saying the load is high.",
+  s5: "Falling behind on basics like meals and messages can create a snowball effect that’s hard to dig out of.",
+  s6: "Snapping more easily often reflects a stretched-thin nervous system rather than who you really are.",
+};
+
+export const DISTRESS_ITEM_IDS: readonly string[] = ["m2", "m6", "a6", "s3"];
+
+export interface AnsweredItem {
+  question: QuizQuestion;
+  value: AnswerValue;
+  label: string;
+  impact: string;
+}
+
+export interface DomainPatterns {
+  domain: QuizDomain;
+  items: AnsweredItem[];
+}
+
+function answerLabel(value: AnswerValue): string {
+  return ANSWER_OPTIONS.find((o) => o.value === value)?.label ?? "Not answered";
+}
+
+export function answeredItems(answers: Record<string, AnswerValue>): AnsweredItem[] {
+  return QUIZ_QUESTIONS.map((question) => {
+    const value = answers[question.id] ?? 0;
+    return {
+      question,
+      value,
+      label: answerLabel(value),
+      impact: QUESTION_IMPACT[question.id] ?? "",
+    };
+  });
+}
+
+export function answersByDomain(answers: Record<string, AnswerValue>): DomainPatterns[] {
+  const items = answeredItems(answers);
+  return DOMAIN_ORDER.map((id) => ({
+    domain: QUIZ_DOMAINS[id],
+    items: items.filter((i) => i.question.domain === id),
+  }));
+}
+
+export function keySymptomPatterns(answers: Record<string, AnswerValue>): DomainPatterns[] {
+  return answersByDomain(answers)
+    .map((group) => ({
+      domain: group.domain,
+      items: group.items.filter((i) => i.value >= 2).sort((a, b) => b.value - a.value),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+export function primaryDomain(report: QuizReport): DomainResult | null {
+  const top = [...report.domains].sort((a, b) => b.score - a.score)[0];
+  return top && top.score > 0 ? top : null;
+}
+
+export function domainInterpretation(
+  result: DomainResult,
+  answers: Record<string, AnswerValue>,
+): string {
+  const items = QUIZ_QUESTIONS.filter((q) => q.domain === result.domain.id);
+  const frequent = items.filter((q) => (answers[q.id] ?? 0) >= 2).length;
+  const daily = items.filter((q) => answers[q.id] === 3).length;
+  const base = result.domain.insight[result.tier];
+
+  let detail: string;
+  if (frequent === 0) {
+    detail = `None of the ${items.length} items in this area were marked at “more than half the days” or higher.`;
+  } else {
+    detail = `${frequent} of ${items.length} items here were marked at “more than half the days” or higher${
+      daily > 0 ? `, including ${daily} marked “nearly every day”` : ""
+    }.`;
+  }
+
+  const closing: Record<SymptomTier, string> = {
+    Minimal: "Keep leaning on the routines that are working for you.",
+    Mild: "Small, consistent habits can often keep this from building up.",
+    Moderate: "It may help to try targeted strategies and talk with someone you trust.",
+    Elevated: "This area deserves real attention—consider sharing it with a professional.",
+  };
+
+  return `${base} ${detail} ${closing[result.tier]}`;
+}
+
+export function isCrisisLevel(report: QuizReport, answers: Record<string, AnswerValue>): boolean {
+  if (report.overallTier === "Elevated") return true;
+  const mood = report.domains.find((d) => d.domain.id === "mood");
+  if (mood?.tier === "Elevated") return true;
+  return (
+    answers["m2"] === 3 ||
+    answers["m6"] === 3 ||
+    DISTRESS_ITEM_IDS.filter((id) => (answers[id] ?? 0) >= 2).length >= 3
+  );
+}
+
+export interface ActionStep {
+  domainTitle: string;
+  text: string;
+}
+
+const MAINTENANCE_STEPS: readonly string[] = [
+  "Keep a regular sleep and wake time—it’s one of the strongest protectors of mood and focus.",
+  "Move your body for 20–30 minutes most days, even as a walk.",
+  "Check in with yourself weekly using the Daily check-in so you notice changes early.",
+  "Stay connected: one meaningful conversation a week with a friend or family member goes a long way.",
+];
+
+export function actionPlan(report: QuizReport): ActionStep[] {
+  const ranked = [...report.domains].filter((d) => d.score > 0).sort((a, b) => b.score - a.score);
+  const notable = ranked.filter((d) => d.tier !== "Minimal").slice(0, 2);
+
+  if (notable.length === 0) {
+    return MAINTENANCE_STEPS.map((text) => ({ domainTitle: "Maintenance", text }));
+  }
+
+  const [first, second] = notable;
+  const steps: ActionStep[] = first!.domain.suggestions.map((text) => ({
+    domainTitle: first!.domain.shortTitle,
+    text,
+  }));
+
+  if (second) {
+    second.domain.suggestions
+      .slice(0, 2)
+      .forEach((text) => steps.push({ domainTitle: second.domain.shortTitle, text }));
+  } else {
+    steps.push({ domainTitle: "General", text: MAINTENANCE_STEPS[0]! });
+  }
+
+  if (report.overallTier === "Moderate" || report.overallTier === "Elevated") {
+    steps.splice(Math.min(steps.length, 5), steps.length, {
+      domainTitle: "Professional support",
+      text: "Book a conversation with a counselor, doctor, or mental health professional and bring this report with you.",
+    });
+  }
+
+  return steps.slice(0, 6);
+}
+
+export function buildReportText(
+  report: QuizReport,
+  answers: Record<string, AnswerValue>,
+  options: { includeAnswers?: boolean } = {},
+): string {
+  const date = new Date().toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+  const primary = primaryDomain(report);
+  const lines: string[] = [
+    "MindBridge — Mental Health Self-Check Results",
+    `Date: ${date}`,
+    "",
+    `Overall: ${report.overallTier} symptom patterns (${report.overallScore} / ${report.overallMax})`,
+    primary
+      ? `Primary area noted: ${primary.domain.shortTitle}`
+      : "Primary area noted: none stood out",
+    "",
+    "Domain breakdown:",
+    ...report.domains.map((d) => `- ${d.domain.title}: ${d.score} / ${d.max} (${d.tier})`),
+  ];
+
+  const patterns = keySymptomPatterns(answers);
+  lines.push("", "Key symptom patterns (more than half the days or more):");
+  if (patterns.length === 0) {
+    lines.push("- None reported at high frequency.");
+  } else {
+    patterns.forEach((group) => {
+      group.items.forEach((i) =>
+        lines.push(`- [${group.domain.shortTitle}] ${i.question.text} — ${i.label}`),
+      );
+    });
+  }
+
+  lines.push("", "Suggested next steps:");
+  actionPlan(report).forEach((s) => lines.push(`- ${s.text}`));
+
+  if (options.includeAnswers) {
+    lines.push("", "All answers:");
+    answersByDomain(answers).forEach((group) => {
+      lines.push(`${group.domain.title}`);
+      group.items.forEach((i) => lines.push(`  • ${i.question.text} — ${i.label} (${i.value})`));
+    });
+  }
+
+  lines.push(
+    "",
+    "This is an educational self-check, not a diagnosis. Please share it with a qualified mental health professional.",
+  );
+  return lines.join("\n");
+}
+
+export const SAVED_RESULT_STORAGE_KEY = "mindbridge.screening.latest";
+
+export interface SavedScreeningResult {
+  savedAt: string;
+  overallScore: number;
+  overallMax: number;
+  overallTier: SymptomTier;
+  domains: { id: QuizDomainId; score: number; max: number; tier: SymptomTier }[];
+  answers: Record<string, AnswerValue>;
+}
+
+export function saveScreeningResult(
+  report: QuizReport,
+  answers: Record<string, AnswerValue>,
+): SavedScreeningResult {
+  const snapshot: SavedScreeningResult = {
+    savedAt: new Date().toISOString(),
+    overallScore: report.overallScore,
+    overallMax: report.overallMax,
+    overallTier: report.overallTier,
+    domains: report.domains.map((d) => ({
+      id: d.domain.id,
+      score: d.score,
+      max: d.max,
+      tier: d.tier,
+    })),
+    answers: { ...answers },
+  };
+  window.localStorage.setItem(SAVED_RESULT_STORAGE_KEY, JSON.stringify(snapshot));
+  return snapshot;
+}

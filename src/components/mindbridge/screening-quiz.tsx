@@ -29,10 +29,7 @@ export function ScreeningQuiz() {
   const isLast = index === total - 1;
   const progress = Math.round(((index + (selected !== undefined ? 1 : 0)) / total) * 100);
 
-  const report = useMemo(
-    () => (phase === "report" ? scoreQuiz(answers) : null),
-    [phase, answers],
-  );
+  const report = useMemo(() => (phase === "report" ? scoreQuiz(answers) : null), [phase, answers]);
 
   useEffect(() => {
     if (phase !== "analyzing") return;
@@ -97,7 +94,7 @@ export function ScreeningQuiz() {
   }
 
   if (phase === "report" && report) {
-    return <ScreeningReport report={report} onRetake={handleRetake} />;
+    return <ScreeningReport report={report} answers={answers} onRetake={handleRetake} />;
   }
 
   return (
