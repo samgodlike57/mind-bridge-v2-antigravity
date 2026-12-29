@@ -10,6 +10,7 @@ import {
   Sprout,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import { doc, setDoc } from "firebase/firestore";
 import {
   answerLabel,
   keyPatterns,
@@ -19,7 +20,9 @@ import {
   type ScreeningReportData,
   type SymptomTier,
 } from "@/data/screeningTests";
+import { db } from "@/lib/firebase";
 import { ScreeningExportDialog } from "./screening-export-dialog";
+import { useFirebaseAuth } from "./firebase-auth-provider";
 
 interface ScreeningReportProps {
   report: ScreeningReportData;
@@ -56,6 +59,8 @@ export function ScreeningReport({
   const [answersOpen, setAnswersOpen] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saveError, setSaveError] = useState(false);
+  const [savedScope, setSavedScope] = useState<"account" | "guest" | null>(null);
+  const { user } = useFirebaseAuth();
   const answersHeadingRef = useRef<HTMLHeadingElement>(null);
   const patterns = useMemo(
     () => keyPatterns(report.test, report.mode, answers),
@@ -112,9 +117,19 @@ export function ScreeningReport({
     });
   }
 
-  function handleSave() {
+  async function handleSave() {
     try {
       const snapshot = saveScreeningResult(report, answers);
+      if (user) {
+        if (!db) throw new Error("Firebase database is unavailable.");
+        await setDoc(
+          doc(db, "users", user.uid, "quizResults", `result-${Date.now()}`),
+          { ...snapshot, uid: user.uid },
+        );
+        setSavedScope("account");
+      } else {
+        setSavedScope("guest");
+      }
       setSaveError(false);
       setSavedAt(
         new Date(snapshot.savedAt).toLocaleTimeString(undefined, {
@@ -181,8 +196,10 @@ export function ScreeningReport({
           {saveError
             ? "Couldn’t save—your browser may be blocking storage."
             : savedAt
-              ? `Saved at ${savedAt}. Only this browser can see it.`
-              : "Saves test, mode, score, date, and answers to this browser."}
+              ? savedScope === "account"
+                ? `Saved at ${savedAt} to your account.`
+                : `Saved at ${savedAt} in this browser.`
+              : "Saves test, mode, score, date, and answers."}
         </p>
       </nav>
 

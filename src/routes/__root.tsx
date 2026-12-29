@@ -13,6 +13,8 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { GoogleAnalytics, VercelAnalytics } from "../components/mindbridge/google-analytics";
 import { MindBridgeProvider } from "../components/mindbridge/mindbridge-provider";
+import { AuthGate } from "../components/mindbridge/auth-gate";
+import { FirebaseAuthProvider } from "../components/mindbridge/firebase-auth-provider";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -147,12 +149,15 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <MindBridgeProvider>
-        <GoogleAnalytics />
-        <VercelAnalytics />
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
-      </MindBridgeProvider>
+      <FirebaseAuthProvider>
+        <AuthGate />
+        <MindBridgeProvider>
+          <GoogleAnalytics />
+          <VercelAnalytics />
+          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+          <Outlet />
+        </MindBridgeProvider>
+      </FirebaseAuthProvider>
     </QueryClientProvider>
   );
 }

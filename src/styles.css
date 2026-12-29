@@ -522,6 +522,81 @@
   -webkit-backdrop-filter: blur(10px);
 }
 
+.auth-gate-card {
+  overflow: hidden;
+  border-color: color-mix(in oklab, var(--mb-glass-border), white 12%);
+  background: color-mix(in oklab, var(--mb-glass), var(--background) 18%);
+}
+
+.auth-google-button,
+.auth-submit-button {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 650;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    background 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.auth-google-button {
+  border: 1px solid var(--mb-glass-border);
+  background: color-mix(in oklab, var(--background), white 22%);
+  color: var(--foreground);
+  box-shadow: 0 8px 22px var(--mb-glass-shadow);
+}
+
+.auth-google-button:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--mb-primary), transparent 55%);
+  background: color-mix(in oklab, var(--background), var(--mb-primary) 5%);
+  transform: translateY(-1px);
+}
+
+.auth-submit-button {
+  border: 0;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 10px 24px color-mix(in oklab, var(--primary), transparent 78%);
+}
+
+.auth-submit-button:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--primary), black 8%);
+  transform: translateY(-1px);
+}
+
+.auth-google-button:disabled,
+.auth-submit-button:disabled {
+  cursor: wait;
+  opacity: 0.68;
+}
+
+.auth-field {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  border: 1px solid var(--input);
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--background), white 8%);
+  padding: 10px 12px;
+  font-size: 14px;
+  outline: none;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.auth-field:focus {
+  border-color: color-mix(in oklab, var(--primary), transparent 25%);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary), transparent 88%);
+}
+
 .top-help-link {
   gap: 8px;
   color: var(--mb-primary-deep);

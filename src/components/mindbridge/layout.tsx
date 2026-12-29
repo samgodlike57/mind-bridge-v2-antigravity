@@ -30,6 +30,7 @@ import { ExhibitionDock } from "./exhibition-dock";
 import { useMindBridge } from "./mindbridge-provider";
 import { QuickVeil } from "./quick-veil";
 import { SiteGuideDialog } from "./site-guide-dialog";
+import { useFirebaseAuth } from "./firebase-auth-provider";
 
 type MindBridgePage =
   "home" | "chat" | "check-in" | "pause" | "support" | "account" | "about" | "quiz";
@@ -66,6 +67,7 @@ interface MindBridgeLayoutProps {
 export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
   const { authUser, demoMode, palette, calmMotion, preferences, setPalette, toggleDemoMode } =
     useMindBridge();
+  const { user: firebaseUser, openAuthGate, signOutUser } = useFirebaseAuth();
   const [isDark, setIsDark] = useState(false);
   const [veilOpen, setVeilOpen] = useState(false);
   const [exhibitOpen, setExhibitOpen] = useState(false);
@@ -315,6 +317,64 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
               </>
             )}
             <div className="topbar-actions">
+              <details className="relative">
+                <summary
+                  className="glass-button flex cursor-pointer list-none items-center gap-2"
+                  aria-label={firebaseUser ? "Open account menu" : "Open guest account menu"}
+                >
+                  {firebaseUser?.photoURL ? (
+                    <img
+                      src={firebaseUser.photoURL}
+                      alt=""
+                      className="h-5 w-5 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="grid h-5 w-5 place-items-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
+                      {(firebaseUser?.displayName || firebaseUser?.email || "G")
+                        .slice(0, 1)
+                        .toUpperCase()}
+                    </span>
+                  )}
+                  <span className="max-w-24 truncate text-xs">
+                    {firebaseUser?.displayName?.split(" ")[0] ||
+                      firebaseUser?.email ||
+                      "Guest"}
+                  </span>
+                </summary>
+                <div className="glass-panel absolute right-0 top-full z-50 mt-2 w-64 rounded-2xl p-3 shadow-lg">
+                  {firebaseUser ? (
+                    <>
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {firebaseUser.displayName || "MindBridge account"}
+                      </p>
+                      <p className="mt-1 truncate text-xs text-muted-foreground">
+                        {firebaseUser.email}
+                      </p>
+                      <button
+                        type="button"
+                        className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm text-foreground hover:bg-accent"
+                        onClick={() => void signOutUser()}
+                      >
+                        Sign Out
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-medium text-foreground">Guest mode</p>
+                      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                        Your data stays in this browser until you sign in.
+                      </p>
+                      <button
+                        type="button"
+                        className="mt-3 w-full rounded-xl px-3 py-2 text-left text-sm text-foreground hover:bg-accent"
+                        onClick={openAuthGate}
+                      >
+                        Sign In / Create Account
+                      </button>
+                    </>
+                  )}
+                </div>
+              </details>
               <button
                 type="button"
                 className="palette-cycle-btn desktop-only-topbar glass-button"
