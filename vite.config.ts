@@ -16,6 +16,6 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
-    server: { allowedHosts: [".vercel.run"] },
+    server: { host: true, allowedHosts: true },
   },
 });

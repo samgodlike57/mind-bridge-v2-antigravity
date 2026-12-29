@@ -15,6 +15,7 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as CheckInRouteImport } from './routes/check-in'
 import { Route as PauseRouteImport } from './routes/pause'
 import { Route as QuizRouteImport } from './routes/quiz'
+import { Route as SoundsRouteImport } from './routes/sounds'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiMedicalHistoryRouteImport } from './routes/api/medical-history'
@@ -53,6 +54,11 @@ const PauseRoute = PauseRouteImport.update({
 const QuizRoute = QuizRouteImport.update({
   id: '/quiz',
   path: '/quiz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SoundsRoute = SoundsRouteImport.update({
+  id: '/sounds',
+  path: '/sounds',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SupportRoute = SupportRouteImport.update({
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/check-in': typeof CheckInRoute
   '/pause': typeof PauseRoute
   '/quiz': typeof QuizRouteWithChildren
+  '/sounds': typeof SoundsRoute
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
   '/api/medical-history': typeof ApiMedicalHistoryRoute
@@ -125,6 +132,7 @@ export interface FileRoutesByTo {
   '/check-in': typeof CheckInRoute
   '/pause': typeof PauseRoute
   '/quiz': typeof QuizRouteWithChildren
+  '/sounds': typeof SoundsRoute
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
   '/api/medical-history': typeof ApiMedicalHistoryRoute
@@ -143,6 +151,7 @@ export interface FileRoutesById {
   '/check-in': typeof CheckInRoute
   '/pause': typeof PauseRoute
   '/quiz': typeof QuizRouteWithChildren
+  '/sounds': typeof SoundsRoute
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
   '/api/medical-history': typeof ApiMedicalHistoryRoute
@@ -162,6 +171,7 @@ export interface FileRouteTypes {
     | '/check-in'
     | '/pause'
     | '/quiz'
+    | '/sounds'
     | '/support'
     | '/api/chat'
     | '/api/medical-history'
@@ -179,6 +189,7 @@ export interface FileRouteTypes {
     | '/check-in'
     | '/pause'
     | '/quiz'
+    | '/sounds'
     | '/support'
     | '/api/chat'
     | '/api/medical-history'
@@ -196,6 +207,7 @@ export interface FileRouteTypes {
     | '/check-in'
     | '/pause'
     | '/quiz'
+    | '/sounds'
     | '/support'
     | '/api/chat'
     | '/api/medical-history'
@@ -214,6 +226,7 @@ export interface RootRouteChildren {
   CheckInRoute: typeof CheckInRoute
   PauseRoute: typeof PauseRoute
   QuizRoute: typeof QuizRouteWithChildren
+  SoundsRoute: typeof SoundsRoute
   SupportRoute: typeof SupportRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiMedicalHistoryRoute: typeof ApiMedicalHistoryRoute
@@ -265,6 +278,13 @@ declare module '@tanstack/react-router' {
       path: '/quiz'
       fullPath: '/quiz'
       preLoaderRoute: typeof QuizRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sounds': {
+      id: '/sounds'
+      path: '/sounds'
+      fullPath: '/sounds'
+      preLoaderRoute: typeof SoundsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/support': {
@@ -352,6 +372,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckInRoute: CheckInRoute,
   PauseRoute: PauseRoute,
   QuizRoute: QuizRouteWithChildren,
+  SoundsRoute: SoundsRoute,
   SupportRoute: SupportRoute,
   ApiChatRoute: ApiChatRoute,
   ApiMedicalHistoryRoute: ApiMedicalHistoryRoute,

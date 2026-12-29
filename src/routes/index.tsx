@@ -74,6 +74,7 @@ function HomePage() {
   const [pendingDestination, setPendingDestination] = useState<"chat" | "medical-history" | null>(
     null,
   );
+  const [soundsExpanding, setSoundsExpanding] = useState(false);
 
   const summary = useMemo(() => summarizeCheckInPatterns(checkIns), [checkIns]);
   const latestEntry = checkIns[0] ?? null;
@@ -111,6 +112,14 @@ function HomePage() {
     if (!consentSatisfied && !demoMode) {
       setShowConsentInline(true);
       return;
+    }
+
+    function openSoundscapes() {
+      if (soundsExpanding) return;
+      setSoundsExpanding(true);
+      window.setTimeout(() => {
+        void navigate({ to: "/sounds" });
+      }, 420);
     }
     await saveCheckIn({
       mood: quickMood,
@@ -202,7 +211,19 @@ function HomePage() {
           </div>
 
           <div className="home-hero-orb-col">
-            <ResonanceOrb palette={palette} calmMotion={calmMotion} />
+            <div
+              className={`home-breathing-entry${soundsExpanding ? " expanding" : ""}`}
+              role="button"
+              tabIndex={0}
+              onClick={openSoundscapes}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") openSoundscapes();
+              }}
+              aria-label="Enter Calm Soundscapes"
+            >
+              <ResonanceOrb palette={palette} calmMotion={calmMotion} />
+              <span className="home-breathing-hint">Click to enter Calm Soundscapes</span>
+            </div>
           </div>
         </div>
       </section>
