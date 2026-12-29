@@ -15,6 +15,7 @@ import { Route as AccountRouteImport } from './routes/account'
 import { Route as CheckInRouteImport } from './routes/check-in'
 import { Route as PauseRouteImport } from './routes/pause'
 import { Route as QuizRouteImport } from './routes/quiz'
+import { Route as ReviewsRouteImport } from './routes/reviews'
 import { Route as SoundsRouteImport } from './routes/sounds'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
@@ -54,6 +55,11 @@ const PauseRoute = PauseRouteImport.update({
 const QuizRoute = QuizRouteImport.update({
   id: '/quiz',
   path: '/quiz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReviewsRoute = ReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SoundsRoute = SoundsRouteImport.update({
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/check-in': typeof CheckInRoute
   '/pause': typeof PauseRoute
   '/quiz': typeof QuizRouteWithChildren
+  '/reviews': typeof ReviewsRoute
   '/sounds': typeof SoundsRoute
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
@@ -132,6 +139,7 @@ export interface FileRoutesByTo {
   '/check-in': typeof CheckInRoute
   '/pause': typeof PauseRoute
   '/quiz': typeof QuizRouteWithChildren
+  '/reviews': typeof ReviewsRoute
   '/sounds': typeof SoundsRoute
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
@@ -151,6 +159,7 @@ export interface FileRoutesById {
   '/check-in': typeof CheckInRoute
   '/pause': typeof PauseRoute
   '/quiz': typeof QuizRouteWithChildren
+  '/reviews': typeof ReviewsRoute
   '/sounds': typeof SoundsRoute
   '/support': typeof SupportRoute
   '/api/chat': typeof ApiChatRoute
@@ -171,6 +180,7 @@ export interface FileRouteTypes {
     | '/check-in'
     | '/pause'
     | '/quiz'
+    | '/reviews'
     | '/sounds'
     | '/support'
     | '/api/chat'
@@ -189,6 +199,7 @@ export interface FileRouteTypes {
     | '/check-in'
     | '/pause'
     | '/quiz'
+    | '/reviews'
     | '/sounds'
     | '/support'
     | '/api/chat'
@@ -207,6 +218,7 @@ export interface FileRouteTypes {
     | '/check-in'
     | '/pause'
     | '/quiz'
+    | '/reviews'
     | '/sounds'
     | '/support'
     | '/api/chat'
@@ -226,6 +238,7 @@ export interface RootRouteChildren {
   CheckInRoute: typeof CheckInRoute
   PauseRoute: typeof PauseRoute
   QuizRoute: typeof QuizRouteWithChildren
+  ReviewsRoute: typeof ReviewsRoute
   SoundsRoute: typeof SoundsRoute
   SupportRoute: typeof SupportRoute
   ApiChatRoute: typeof ApiChatRoute
@@ -278,6 +291,13 @@ declare module '@tanstack/react-router' {
       path: '/quiz'
       fullPath: '/quiz'
       preLoaderRoute: typeof QuizRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reviews': {
+      id: '/reviews'
+      path: '/reviews'
+      fullPath: '/reviews'
+      preLoaderRoute: typeof ReviewsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sounds': {
@@ -372,6 +392,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckInRoute: CheckInRoute,
   PauseRoute: PauseRoute,
   QuizRoute: QuizRouteWithChildren,
+  ReviewsRoute: ReviewsRoute,
   SoundsRoute: SoundsRoute,
   SupportRoute: SupportRoute,
   ApiChatRoute: ApiChatRoute,

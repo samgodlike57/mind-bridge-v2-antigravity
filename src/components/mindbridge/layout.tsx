@@ -15,6 +15,7 @@ import {
   Moon,
   Palette,
   Presentation,
+  Quote,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -33,7 +34,7 @@ import { SiteGuideDialog } from "./site-guide-dialog";
 import { useFirebaseAuth } from "./firebase-auth-provider";
 
 type MindBridgePage =
-  "home" | "chat" | "check-in" | "pause" | "support" | "account" | "about" | "quiz";
+  "home" | "chat" | "check-in" | "pause" | "support" | "account" | "about" | "reviews" | "quiz";
 
 const navigation = [
   { id: "home", to: "/", label: "Home", icon: Brain },
@@ -43,6 +44,7 @@ const navigation = [
   { id: "support", to: "/support", label: "Get support", icon: LifeBuoy },
   { id: "account", to: "/account", label: "Account", icon: UserCheck },
   { id: "about", to: "/about", label: "About & creators", icon: Sparkles },
+  { id: "reviews", to: "/reviews", label: "Reviews", icon: Quote },
 ] as const;
 
 const MOBILE_BOTTOM_TABS = [
@@ -336,9 +338,7 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
                     </span>
                   )}
                   <span className="max-w-24 truncate text-xs">
-                    {firebaseUser?.displayName?.split(" ")[0] ||
-                      firebaseUser?.email ||
-                      "Guest"}
+                    {firebaseUser?.displayName?.split(" ")[0] || firebaseUser?.email || "Guest"}
                   </span>
                 </summary>
                 <div className="glass-panel absolute right-0 top-full z-50 mt-2 w-64 rounded-2xl p-3 shadow-lg">
@@ -518,6 +518,15 @@ export function MindBridgeLayout({ active, children }: MindBridgeLayoutProps) {
                 >
                   <Sparkles size={15} />
                   <span>About &amp; Creators</span>
+                  <ChevronRight size={14} />
+                </Link>
+                <Link
+                  to="/reviews"
+                  className={`mobile-drawer-link glass-inset${active === "reviews" ? " active" : ""}`}
+                  onClick={() => setMobileToolsOpen(false)}
+                >
+                  <Quote size={15} />
+                  <span>Reviews</span>
                   <ChevronRight size={14} />
                 </Link>
                 <Link
